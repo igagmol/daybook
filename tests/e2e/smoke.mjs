@@ -93,61 +93,56 @@ await step('home: eight tiles fill the screen, no overflow', async () => {
 
 const tileLevel = (page, id) => page.locator(`.tile-${id}`).getAttribute('data-level');
 
-await step('habits: Language + Habit buttons, yellow/green tile, tick from 2, old Language history kept', async () => {
+await step('habits: one Done button, up to 3 a day, green tile, old Language and sleep data ignored', async () => {
   assert.equal(await tileLevel(page, 'habits'), '0');
   const y1 = await isoIn(page, -1);
   const y2 = await isoIn(page, -2);
   await page.evaluate(([y1, y2]) => {
     const k = 'daybook:v1:local:data';
     const d = JSON.parse(localStorage.getItem(k) || '{"version":1}');
-    // Yesterday: old Language + one Habit (tick). The day before: Language only (no tick).
+    // Yesterday: one Habit plus an old Language item. The day before: old Language only (ignored now).
     d.checkins = [
       { id: `language:${y1}`, kind: 'language', date: y1, count: 1, createdAt: 1, updatedAt: 1 },
       { id: `habits:${y1}`, kind: 'habits', date: y1, count: 1, createdAt: 2, updatedAt: 2 },
       { id: `language:${y2}`, kind: 'language', date: y2, count: 1, createdAt: 3, updatedAt: 3 },
     ];
+    // Old sleep data from v1.7 is dropped safely.
+    d.sleep = [{ id: 's1', start: 1, end: 2, createdAt: 1, updatedAt: 1 }];
     localStorage.setItem(k, JSON.stringify(d));
   }, [y1, y2]);
   await page.reload(); await page.waitForSelector('.tile');
   await openSection(page, 'Habits');
   const p = page.locator('#p-habits');
-  assert.equal(await p.locator('.daily-day .mark').count(), 1, 'only the day with 2 presses has a tick');
+  assert.equal(await p.locator('.done-btn').count(), 1, 'a single Done button');
+  assert.equal(await p.locator('.done-language').count(), 0, 'no Language button');
+  assert.equal(await p.locator('.daily-day .mark').count(), 1, 'only the Habit day has a tick');
   assert.equal(await p.locator('.streak').textContent(), '1-day streak · keep it going today');
-  const lang = p.locator('.done-language');
   const habit = p.locator('.done-habits');
   await shot(page, '20-habits-before');
-  // 1 press: yellow, no tick yet.
   await habit.click();
-  assert.equal(await p.locator('.daily-day.today .mark').count(), 0);
-  await back(page);
-  assert.equal(await tileLevel(page, 'habits'), '1');
-  await shot(page, '21-home-habits-yellow');
-  await openSection(page, 'Habits');
-  // 2 presses (Language + Habit): green, tick, streak goes on.
-  await lang.click();
-  assert.ok(await lang.isDisabled(), 'Language once a day');
-  assert.equal(await p.locator('.daily-day.today .mark').getAttribute('class'), 'mark mark-2');
+  assert.equal(await p.locator('.daily-day.today .mark').getAttribute('class'), 'mark mark-1');
   assert.equal(await p.locator('.streak').textContent(), '2-day streak');
   await back(page);
-  assert.equal(await tileLevel(page, 'habits'), '2');
+  assert.equal(await tileLevel(page, 'habits'), '1');
+  await shot(page, '21-home-habits-1');
   await openSection(page, 'Habits');
   await habit.click();
   await habit.click();
   assert.ok(await habit.isDisabled(), 'Habit 3 times a day');
-  assert.equal(await p.locator('.daily-day.today .mark').getAttribute('class'), 'mark mark-4');
+  assert.equal(await habit.getAttribute('aria-label'), 'Habit done, 3 of 3 today');
+  assert.equal(await p.locator('.daily-day.today .mark').getAttribute('class'), 'mark mark-3');
   await shot(page, '22-habits-full');
   await back(page);
-  assert.equal(await tileLevel(page, 'habits'), '4');
+  assert.equal(await tileLevel(page, 'habits'), '3');
   await shot(page, '23-home-habits-bright');
-  // Undo takes back the latest press (a Habit), then the next latest.
   await openSection(page, 'Habits');
   await p.getByRole('button', { name: 'Undo' }).click();
   assert.ok(await habit.isEnabled());
-  assert.ok(await lang.isDisabled());
   await back(page);
-  assert.equal(await tileLevel(page, 'habits'), '3');
+  assert.equal(await tileLevel(page, 'habits'), '2');
   await page.reload(); await page.waitForSelector('.tile');
-  assert.equal(await tileLevel(page, 'habits'), '3');
+  assert.equal(await tileLevel(page, 'habits'), '2');
+  assert.equal(await page.evaluate(() => 'sleep' in JSON.parse(localStorage.getItem('daybook:v1:local:data'))), false, 'sleep key gone after save');
 });
 
 await step('waste: + adds minutes, they add up, calendar shows the total, undo', async () => {
@@ -679,7 +674,7 @@ await step('habits, water and waste reset at local midnight', async () => {
   await p3.goto(BASE); await p3.waitForSelector('.tile');
   await openSection(p3, 'Habits');
   await p3.locator('#p-habits .done-habits').click();
-  await p3.locator('#p-habits .done-language').click();
+  await p3.locator('#p-habits .done-habits').click();
   await back(p3);
   await p3.locator('.tile-water').click();
   await openSection(p3, 'Waste');
@@ -696,61 +691,12 @@ await step('habits, water and waste reset at local midnight', async () => {
   assert.equal(await p3.locator('.tile-water .water-count').textContent(), '0/5');
   assert.ok(await p3.locator('#waste-sub').isHidden());
   await openSection(p3, 'Habits');
-  assert.ok(await p3.locator('#p-habits .done-language').isEnabled());
+  assert.ok(await p3.locator('#p-habits .done-habits').isEnabled());
   assert.equal(await p3.locator('#p-habits .streak').textContent(), '1-day streak · keep it going today');
+  await back(p3);
+  await openSection(p3, 'Waste');
+  assert.equal(await p3.locator('.sleep-btn, .sleep-info').count(), 0, 'no sleep button');
   await c3.close();
-});
-
-await step('waste sleep: one button logs bedtime then wake-up; an accidental double press cancels', async () => {
-  const { ctx: c4, page: p4 } = await newPage();
-  await c4.route('**/config.js', async (route) => {
-    const body = (await readFile(join(ROOT, 'config.js'), 'utf8')).replace(/GOOGLE_CLIENT_ID = "[^"]*"/, 'GOOGLE_CLIENT_ID = ""');
-    await route.fulfill({ body, contentType: 'text/javascript' });
-  });
-  await p4.clock.install({ time: new Date(2026, 10, 22, 16, 0, 0) });
-  await p4.goto(BASE); await p4.waitForSelector('.tile');
-  await openSection(p4, 'Waste');
-  const p = p4.locator('#p-waste');
-  const btn = p.locator('.sleep-btn');
-  assert.equal(await btn.textContent(), 'Going to sleep');
-  await btn.click();
-  assert.equal(await btn.textContent(), 'Wake up · asleep since 16:00');
-  await p4.clock.runFor(60_000);
-  await btn.click(); // pressed by mistake: second press cancels
-  assert.equal(await btn.textContent(), 'Going to sleep');
-  assert.equal(await p4.evaluate(() => JSON.parse(localStorage.getItem('daybook:v1:local:data')).sleep.filter((s) => !s.deletedAt).length), 0);
-  await p4.clock.runFor(7 * 3600_000 - 60_000 + 40 * 60_000); // 23:40
-  await btn.click();
-  await back(p4);
-  await p4.clock.runFor(7.5 * 3600_000 + 5 * 60_000); // 07:15 next day
-  await openSection(p4, 'Waste');
-  assert.equal(await btn.textContent(), 'Wake up · asleep since 23:40');
-  await shot(p4, '26-waste-asleep');
-  await btn.click();
-  assert.equal(await btn.textContent(), 'Going to sleep');
-  assert.equal(await p.locator('.sleep-info').textContent(), 'Last night 23:40 → 07:15 · 7h 35m');
-  assert.equal(await p.locator('.daily-day .sleep-dot').count(), 1);
-  assert.equal(await p.getByRole('gridcell', { name: /^Sunday 22 November, slept 23:40 to 07:15$/ }).locator('.sleep-dot').count(), 1);
-  await p4.clock.runFor(4000); await p4.waitForTimeout(400);
-  await shot(p4, '27-waste-sleep');
-  await p.getByRole('gridcell', { name: /^Today/ }).click();
-  assert.equal(await p.locator('.sleep-info').textContent(), 'Tonight: no sleep logged');
-  // Going to bed after midnight still counts for the night of the day that ended.
-  await p4.clock.runFor(17 * 3600_000 + 15 * 60_000); // Tue 24, 00:30
-  await btn.click();
-  await p4.clock.runFor(7 * 3600_000); // 07:30
-  await btn.click();
-  assert.equal(await p.locator('.sleep-info').textContent(), 'Last night 00:30 → 07:30 · 7h 00m');
-  assert.equal(await p.getByRole('gridcell', { name: /^Monday 23 November, slept 00:30 to 07:30$/ }).count(), 1);
-  await p.getByRole('gridcell', { name: /^Sunday 22 November/ }).click();
-  assert.equal(await p.locator('.sleep-info').textContent(), 'Night of Sunday 22 November 23:40 → 07:15 · 7h 35m');
-  await p4.reload(); await p4.waitForSelector('.tile');
-  await openSection(p4, 'Waste');
-  assert.equal(await p.locator('.sleep-info').textContent(), 'Last night 00:30 → 07:30 · 7h 00m');
-  await back(p4);
-  await openSection(p4, 'Habits');
-  assert.equal(await p4.locator('#p-habits .sleep-btn').count(), 0, 'no sleep button in Habits');
-  await c4.close();
 });
 
 await browser.close();

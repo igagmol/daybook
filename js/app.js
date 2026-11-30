@@ -206,16 +206,13 @@ function renderAll() {
   renderDailyTiles();
 }
 
-/**
- * Habits tile: grey until a Done today, then yellow (1 press), green (2), stronger green (3)
- * and bright green (4: three Habit + one Language). Presses of both buttons add up.
- */
+/** Habits tile: grey until a Done today, then three shades of green (1, 2 and 3 presses). */
 function renderDailyTiles() {
   const habits = document.querySelector('.tile-habits');
   if (habits) {
     const n = habitsLevel(today);
     habits.dataset.level = String(n);
-    habits.setAttribute('aria-label', `Habits${n ? `, done ${n} of 4 today` : ', not done today'}`);
+    habits.setAttribute('aria-label', `Habits${n ? `, done ${n} of 3 today` : ', not done today'}`);
   }
   const sub = document.getElementById('waste-sub');
   if (sub) {

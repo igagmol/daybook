@@ -153,25 +153,32 @@ La pantalla principal tiene ahora 8 botones: Shopping, Meals, Tasks, Events, **L
 - **Notes** ahora tiene dos pestañas arriba: **Notes** (tu nota, igual que antes) y **Money** (quién debe a quién, igual que antes). La app recuerda la última pestaña que usaste.
 - Donde estaba Money ahora está **Mode**. No abre nada: cada vez que lo pulsas cambia entre el **caracol 🐌** (modo lento y consciente, fondo naranja pastel) y la **ardilla 🐿️** (modo rápido, fondo marrón claro pastel). El modo elegido se queda guardado en el teléfono.
 
-### Sueño en Habits (versión 1.4.1)
+### Sueño en Habits (versión 1.4.1) (quitado en la 1.8.0)
 - Debajo del botón **Done** de Habits hay un botón **Going to sleep**. Púlsalo al irte a dormir: queda registrada la hora y el botón cambia a **Wake up · asleep since 23:40**.
 - Al despertarte, púlsalo otra vez: se guarda la hora de despertar.
 - **Pulsación por error:** si lo vuelves a pulsar antes de que pasen **30 minutos**, se cancela y no cuenta nada (sale "Bedtime cancelled"). Por eso no se registran siestas de menos de media hora.
 - Si se te olvida pulsar al despertar, a las 18 horas ese "dormir" se descarta solo.
 - El sueño cuenta para **la noche del día que acaba**: si te acuestas el 22 a las 23:40, o el 23 a la 1:30 de la madrugada (cualquier hora antes de las 12:00), aparece en el **día 22**, de la hora de acostarte a la de despertarte. Los días con sueño tienen un **punto morado** en el calendario. Toca un día para ver debajo "23:40 → 07:15 · 7h 35m". Por defecto muestra "Last night" (la noche de ayer).
 
-### Sueño otra vez en Habits (versión 1.5.1)
+### Sueño otra vez en Habits (versión 1.5.1) (quitado en la 1.8.0)
 - Vuelve el botón **Going to sleep / Wake up** de Habits, igual que en la 1.4.1. El teclado dejó de salir por un fallo del iPhone, que se arregló reiniciándolo.
 - Las actualizaciones se aplican solas: al abrir la app, si hay versión nueva, se recarga sola en unos segundos.
 
-### Waste, Water y Habits con dos botones (versión 1.7.0)
+### Waste, Water y Habits con dos botones (versión 1.7.0) (Habits cambia en la 1.8.0)
 - Donde estaba **Language** ahora está **Waste** (papelera). Dentro hay un botón grande **+ Add minutes**: escribe los minutos que has perdido (por ejemplo 5 de Instagram) o toca **+5 / +10 / +15 / +30 min**. Se van sumando. Arriba sale el total de hoy en minutos, o en horas a partir de 60 minutos ("1 h 20 min"), y el botón de la pantalla principal también lo muestra. En el calendario cada día lleva su total ("45m", "1h20"). **Undo** quita lo último que añadiste hoy.
 - Donde estaba el caracol ahora está **Water** (botella). No abre nada: cada toque es un vaso y la botella se llena; con **5** queda llena. Si tocas sin querer, **mantén pulsado** para quitar un vaso. A las 00:00 vuelve a estar vacía.
 - **Habits** tiene dos botones: **Language** (1 vez al día; conserva todo el historial de la antigua sección Language) y **Habit** (hasta 3 veces). El botón de la pantalla principal cuenta las pulsaciones de los dos juntos: **amarillo** con 1, **verde claro** con 2, **verde** con 3 y **verde brillante** con 4 (3 Habit + 1 Language).
 - En el calendario sale el ✓ cuando hay **al menos 2** pulsaciones en el día (Language + Habit, o dos Habit), con el número total. La racha cuenta los días con ✓. **Undo** quita la última pulsación de hoy, sea del botón que sea.
 
-### Dormir pasa a Waste (versión 1.7.1)
+### Dormir pasa a Waste (versión 1.7.1) (quitado en la 1.8.0)
 - El botón **Going to sleep / Wake up** y la línea con las horas de dormir están ahora en **Waste**, debajo de **+ Add minutes**. Funciona igual que antes: punto morado en los días con sueño y toca un día para ver sus horas. Habits ya no tiene ese botón.
+
+### Sin dormir y un solo hábito (versión 1.8.0)
+- **Dormir desaparece**: ya no hay botón **Going to sleep / Wake up** ni línea de horas de sueño en Waste. Los datos de sueño antiguos se ignoran y se borran solos de la copia la próxima vez que se guarde.
+- **Language desaparece**: en **Habits** queda un solo botón grande **Done**, que se puede pulsar **hasta 3 veces al día** (tres puntitos debajo).
+- El botón de Habits de la pantalla principal va de gris a **verde claro** (1), **verde** (2) y **verde brillante** (3).
+- En el calendario sale el ✓ en cuanto hay **1 pulsación**, con el número (1, 2 o 3). La racha cuenta los días con al menos una. **Undo** quita la última pulsación de hoy.
+- Los días antiguos que solo tenían Language ya no cuentan en el calendario ni en la racha.
 
 ## 7. Inicio de sesión dentro de la app del iPhone (lo que he averiguado)
 
