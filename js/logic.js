@@ -1,5 +1,5 @@
 // Pure list logic used by the sections. Unit tested.
-import { addDays, toDateStr } from './dates.js';
+import { addDays } from './dates.js';
 
 /** Priority ascending (1 first), then due date ascending, then creation time. */
 export function sortTasks(tasks) {
@@ -185,7 +185,7 @@ export function pastEventIds(events, today) {
   return events.filter((e) => e.date < today).map((e) => e.id);
 }
 
-/* ---------- Daily check-ins (Language, Habits) ---------- */
+/* ---------- Daily check-ins (Habits, Water) ---------- */
 
 /** Id of the check-in item for one section and one day: one item per day, merged last-writer-wins. */
 export const checkinId = (kind, date) => `${kind}:${date}`;
@@ -211,89 +211,22 @@ export function currentStreak(counts, today) {
   return n;
 }
 
-/* ---------- Sleep (Habits) ---------- */
-
-/** A sleep shorter than this is treated as an accidental double press and is not saved. */
-export const SLEEP_MIN_MS = 30 * 60 * 1000;
-/** A bedtime with no wake-up after this long is treated as forgotten and ignored. */
-export const SLEEP_MAX_MS = 18 * 60 * 60 * 1000;
-
-/** The sleep in progress (bedtime recorded, no wake-up yet), or null. */
-export function openSleep(list, now) {
-  const open = list.filter((s) => !s.end && now - s.start < SLEEP_MAX_MS);
-  return open.sort((a, b) => b.start - a.start)[0] || null;
-}
-
-/** Stale bedtimes with no wake-up (forgotten): cleaned up on the next press. */
-export function staleSleepIds(list, now) {
-  return list.filter((s) => !s.end && now - s.start >= SLEEP_MAX_MS).map((s) => s.id);
-}
-
-/**
- * The night a sleep belongs to: the day the bedtime evening started.
- * A bedtime after midnight but before noon (e.g. 01:30) still belongs to the previous day's night.
- */
-export function nightOf(start) {
-  const d = new Date(start);
-  const day = toDateStr(d);
-  return d.getHours() < 12 ? addDays(day, -1) : day;
-}
-
-/** Finished sleeps by night: Map "YYYY-MM-DD" -> { start, end }. Longest sleep of the night wins. */
-export function sleepByDay(list) {
-  const map = new Map();
-  for (const s of list) {
-    if (!s.end || s.end - s.start < SLEEP_MIN_MS) continue;
-    const day = nightOf(s.start);
-    const cur = map.get(day);
-    if (!cur || s.end - s.start > cur.end - cur.start) map.set(day, { start: s.start, end: s.end });
-  }
-  return map;
-}
-
-const pad2 = (n) => String(n).padStart(2, '0');
-
-/** "23:40" in local time. */
-export function clockTime(ms) {
-  const d = new Date(ms);
-  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-}
-
-/** "7h 35m" */
-export function formatDuration(ms) {
-  const m = Math.round(ms / 60000);
-  return `${Math.floor(m / 60)}h ${pad2(m % 60)}m`;
-}
-
-/* ---------- Habits: two Done buttons (Language and Habit) ---------- */
+/* ---------- Habits: one Done button, up to 3 presses a day ---------- */
 
 /** Presses allowed per day in the Habits section. */
-export const HABIT_MAX = { language: 1, habits: 3 };
-/** Days with at least this many presses in total get a tick in the calendar (and count for the streak). */
-export const HABITS_TICK = 2;
+export const HABIT_MAX = 3;
 
 /**
- * Total presses per day for the Habits section: Map date -> { language, habits, total }.
- * Language keeps its own check-in items (kind "language"), so its old history still counts.
+ * Presses per day for the Habits section: Map date -> 1..3 (days with no press are left out).
+ * Only check-ins of kind "habits" count; old items of other kinds (e.g. the removed "language") are ignored.
  */
 export function habitDays(checkins) {
   const map = new Map();
   for (const c of checkins) {
-    if (c.kind !== 'language' && c.kind !== 'habits') continue;
-    const n = Math.min(Math.max(Number(c.count) || 0, 0), HABIT_MAX[c.kind]);
-    if (!n) continue;
-    const d = map.get(c.date) || { language: 0, habits: 0, total: 0 };
-    d[c.kind] = n;
-    d.total = d.language + d.habits;
-    map.set(c.date, d);
+    if (c.kind !== 'habits') continue;
+    const n = Math.min(Math.max(Number(c.count) || 0, 0), HABIT_MAX);
+    if (n) map.set(c.date, n);
   }
-  return map;
-}
-
-/** Map date -> total, only for days with a tick (2 presses or more). Used for the streak. */
-export function tickDays(days) {
-  const map = new Map();
-  for (const [date, d] of days) if (d.total >= HABITS_TICK) map.set(date, d.total);
   return map;
 }
 
@@ -324,6 +257,8 @@ export function formatMinutes(total) {
   const h = Math.floor(m / 60);
   return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
 }
+
+const pad2 = (n) => String(n).padStart(2, '0');
 
 /** Short form for a calendar cell: "45m", "1h", "1h20". */
 export function formatMinutesShort(total) {

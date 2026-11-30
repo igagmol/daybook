@@ -1,34 +1,36 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  habitDays, tickDays, currentStreak, parseMinutes, wasteByDay, formatMinutes, formatMinutesShort,
+  habitDays, currentStreak, parseMinutes, wasteByDay, formatMinutes, formatMinutesShort,
 } from '../../js/logic.js';
-import { mergeData, emptyData } from '../../js/merge.js';
+import { mergeData, emptyData, normalize } from '../../js/merge.js';
 
-test('habits: Language and Habit presses add up per day, capped per button', () => {
+test('habits: presses per day, capped at 3; old Language items ignored', () => {
   const list = [
     { id: 'language:2026-11-20', kind: 'language', date: '2026-11-20', count: 1 },
     { id: 'habits:2026-11-20', kind: 'habits', date: '2026-11-20', count: 3 },
-    { id: 'habits:2026-11-21', kind: 'habits', date: '2026-11-21', count: 1 },
-    { id: 'language:2026-11-22', kind: 'language', date: '2026-11-22', count: 5 },
+    { id: 'habits:2026-11-21', kind: 'habits', date: '2026-11-21', count: 7 },
+    { id: 'language:2026-11-22', kind: 'language', date: '2026-11-22', count: 1 },
+    { id: 'habits:2026-11-23', kind: 'habits', date: '2026-11-23', count: 0 },
     { id: 'water:2026-11-22', kind: 'water', date: '2026-11-22', count: 4 },
   ];
-  const days = habitDays(list);
-  assert.deepEqual(days.get('2026-11-20'), { language: 1, habits: 3, total: 4 });
-  assert.deepEqual(days.get('2026-11-21'), { language: 0, habits: 1, total: 1 });
-  assert.deepEqual(days.get('2026-11-22'), { language: 1, habits: 0, total: 1 });
+  assert.deepEqual([...habitDays(list)], [['2026-11-20', 3], ['2026-11-21', 3]]);
 });
 
-test('habits: a tick needs two presses in total (two Habit, or Language + Habit)', () => {
+test('habits: any press gives a tick and counts for the streak', () => {
   const list = [
     { kind: 'habits', date: '2026-11-20', count: 2 },
-    { kind: 'language', date: '2026-11-21', count: 1 },
     { kind: 'habits', date: '2026-11-21', count: 1 },
     { kind: 'language', date: '2026-11-22', count: 1 },
   ];
-  const ticks = tickDays(habitDays(list));
-  assert.deepEqual([...ticks], [['2026-11-20', 2], ['2026-11-21', 2]]);
-  assert.equal(currentStreak(ticks, '2026-11-22'), 2);
+  assert.equal(currentStreak(habitDays(list), '2026-11-22'), 2);
+});
+
+test('old sleep data is dropped safely', () => {
+  const d = normalize({ version: 1, sleep: [{ id: 's', start: 1, end: 2 }], waste: [{ id: 'w', date: '2026-11-20', minutes: 5 }] });
+  assert.equal('sleep' in d, false);
+  assert.equal(d.waste.length, 1);
+  assert.equal('sleep' in mergeData({ sleep: [{ id: 's', start: 1 }] }, emptyData()), false);
 });
 
 test('waste: minutes typed', () => {
