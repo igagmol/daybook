@@ -230,7 +230,7 @@ export function habitDays(checkins) {
   return map;
 }
 
-/* ---------- Waste (time lost) ---------- */
+/* ---------- Waste/Boost (time lost / time of deep focus) ---------- */
 
 /** Minutes typed by the user: a whole number from 1 to 1440, or null. */
 export function parseMinutes(text) {
@@ -240,8 +240,8 @@ export function parseMinutes(text) {
   return n >= 1 && n <= 1440 ? n : null;
 }
 
-/** Map date -> total minutes wasted that day. Each "+" is one entry, so two devices never overwrite each other. */
-export function wasteByDay(entries) {
+/** Map date -> total minutes that day (Wasted or Boosted). Each "+" is one entry, so two devices never overwrite each other. */
+export function minutesByDay(entries) {
   const map = new Map();
   for (const e of entries) {
     const m = Number(e.minutes) || 0;
@@ -249,6 +249,8 @@ export function wasteByDay(entries) {
   }
   return map;
 }
+
+export const wasteByDay = minutesByDay;
 
 /** "45 min", "1 h", "1 h 20 min": minutes below one hour, hours above. */
 export function formatMinutes(total) {

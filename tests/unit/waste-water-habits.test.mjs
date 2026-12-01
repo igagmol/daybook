@@ -62,3 +62,14 @@ test('waste: entries from two devices are all kept after sync', () => {
   b.waste.push({ id: 'y', date: '2026-11-20', minutes: 10, createdAt: 2, updatedAt: 2 });
   assert.equal(wasteByDay(mergeData(a, b).waste).get('2026-11-20'), 15);
 });
+
+test('boost: own collection, kept after sync, older data without it still loads', () => {
+  const a = emptyData();
+  const b = normalize({ version: 1, waste: [{ id: 'w', date: '2026-11-20', minutes: 5 }] });
+  assert.deepEqual(b.boost, []);
+  a.boost.push({ id: 'x', date: '2026-11-20', minutes: 60, createdAt: 1, updatedAt: 1 });
+  b.boost.push({ id: 'y', date: '2026-11-20', minutes: 30, createdAt: 2, updatedAt: 2 });
+  const m = mergeData(a, b);
+  assert.equal(wasteByDay(m.boost).get('2026-11-20'), 90);
+  assert.equal(wasteByDay(m.waste).get('2026-11-20'), 5);
+});
