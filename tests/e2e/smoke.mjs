@@ -88,7 +88,7 @@ await step('home: eight tiles fill the screen, no overflow', async () => {
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(sw <= vp.width, 'no horizontal overflow');
   const labels = await page.locator('.tile-label').allTextContents();
-  assert.deepEqual(labels, ['Shopping', 'Meals', 'Tasks', 'Events', 'Waste', 'Habits', 'Water', 'Notes']);
+  assert.deepEqual(labels, ['Shopping', 'Meals', 'Tasks', 'Events', 'Waste/Boost', 'Habits', 'Water', 'Notes']);
 });
 
 const tileLevel = (page, id) => page.locator(`.tile-${id}`).getAttribute('data-level');
@@ -146,10 +146,10 @@ await step('habits: one Done button, up to 3 a day, green tile, old Language and
 });
 
 await step('waste: + adds minutes, they add up, calendar shows the total, undo', async () => {
-  await openSection(page, 'Waste');
+  await openSection(page, 'Waste/Boost');
   const p = page.locator('#p-waste');
-  assert.equal(await p.locator('.waste-total').textContent(), 'Today: nothing wasted');
-  await p.getByRole('button', { name: 'Add minutes' }).click();
+  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: nothing wasted');
+  await p.getByRole('button', { name: 'Add wasted minutes' }).click();
   await page.waitForTimeout(260);
   const input = page.locator('.sheet input');
   assert.ok(await input.evaluate((n) => n === document.activeElement), 'minutes field focused');
@@ -158,26 +158,59 @@ await step('waste: + adds minutes, they add up, calendar shows the total, undo',
   await input.fill('25');
   await input.press('Enter');
   await page.waitForTimeout(260);
-  assert.equal(await p.locator('.waste-total').textContent(), 'Today: 25 min wasted');
-  await p.getByRole('button', { name: 'Add minutes' }).click();
+  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 25 min wasted');
+  await p.getByRole('button', { name: 'Add wasted minutes' }).click();
   await page.waitForTimeout(260);
   await page.locator('.sheet').getByRole('button', { name: '+30 min' }).click();
   await page.waitForTimeout(260);
-  assert.equal(await p.locator('.waste-total').textContent(), 'Today: 55 min wasted');
-  await p.getByRole('button', { name: 'Add minutes' }).click();
+  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 55 min wasted');
+  await p.getByRole('button', { name: 'Add wasted minutes' }).click();
   await page.waitForTimeout(260);
   await page.locator('.sheet input').fill('10');
   await page.locator('.sheet').getByRole('button', { name: 'Add', exact: true }).click();
   await page.waitForTimeout(260);
-  assert.equal(await p.locator('.waste-total').textContent(), 'Today: 1 h 5 min wasted');
+  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 1 h 5 min wasted');
   assert.equal(await p.locator('.daily-day.today .waste-mark').textContent(), '1h05');
   await shot(page, '25-waste');
   await p.getByRole('button', { name: 'Undo' }).click();
-  assert.equal(await p.locator('.waste-total').textContent(), 'Today: 55 min wasted');
+  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 55 min wasted');
   await back(page);
   assert.equal(await page.locator('#waste-sub').textContent(), '55 min');
   await page.reload(); await page.waitForSelector('.tile');
   assert.equal(await page.locator('#waste-sub').textContent(), '55 min');
+});
+
+await step('boost: Boosted sits next to Wasted, adds its own minutes, undo takes the latest of either', async () => {
+  await openSection(page, 'Waste/Boost');
+  const p = page.locator('#p-waste');
+  const wasted = p.getByRole('button', { name: 'Add wasted minutes' });
+  const boosted = p.getByRole('button', { name: 'Add boosted minutes' });
+  const [bw, bb] = [await wasted.boundingBox(), await boosted.boundingBox()];
+  assert.ok(Math.abs(bw.y - bb.y) < 1 && Math.abs(bw.width - bb.width) < 1 && bb.x > bw.x, 'two halves side by side');
+  assert.equal(await p.locator('.boost-total').textContent(), 'Today: nothing boosted');
+  await boosted.click();
+  await page.waitForTimeout(260);
+  assert.equal(await page.locator('.sheet-title, .sheet h2').first().textContent(), 'Time boosted');
+  await page.locator('.sheet input').fill('90');
+  await page.locator('.sheet input').press('Enter');
+  await page.waitForTimeout(260);
+  assert.equal(await p.locator('.boost-total').textContent(), 'Today: 1 h 30 min boosted');
+  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 55 min wasted');
+  assert.equal(await p.locator('.daily-day.today .boost-mark').textContent(), '1h30');
+  assert.equal(await p.locator('.daily-day.today .waste-mark:not(.boost-mark)').textContent(), '55m');
+  await shot(page, '26-waste-boost');
+  await boosted.click();
+  await page.waitForTimeout(260);
+  await page.locator('.sheet').getByRole('button', { name: '+15 min' }).click();
+  await page.waitForTimeout(260);
+  assert.equal(await p.locator('.boost-total').textContent(), 'Today: 1 h 45 min boosted');
+  await p.getByRole('button', { name: 'Undo' }).click();
+  assert.equal(await p.locator('.boost-total').textContent(), 'Today: 1 h 30 min boosted');
+  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 55 min wasted');
+  await back(page);
+  assert.equal(await page.locator('#waste-sub').textContent(), '55 min1 h 30 min');
+  await shot(page, '27-home-waste-boost');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('daybook:v1:local:data')).boost.filter((e) => !e.deletedAt).length), 1);
 });
 
 await step('shopping: add several, swipe-delete, clear all, persistence', async () => {
@@ -677,8 +710,8 @@ await step('habits, water and waste reset at local midnight', async () => {
   await p3.locator('#p-habits .done-habits').click();
   await back(p3);
   await p3.locator('.tile-water').click();
-  await openSection(p3, 'Waste');
-  await p3.getByRole('button', { name: 'Add minutes' }).click();
+  await openSection(p3, 'Waste/Boost');
+  await p3.getByRole('button', { name: 'Add wasted minutes' }).click();
   await p3.waitForTimeout(260);
   await p3.locator('.sheet').getByRole('button', { name: '+5 min' }).click();
   await p3.waitForTimeout(260);
@@ -694,7 +727,7 @@ await step('habits, water and waste reset at local midnight', async () => {
   assert.ok(await p3.locator('#p-habits .done-habits').isEnabled());
   assert.equal(await p3.locator('#p-habits .streak').textContent(), '1-day streak · keep it going today');
   await back(p3);
-  await openSection(p3, 'Waste');
+  await openSection(p3, 'Waste/Boost');
   assert.equal(await p3.locator('.sleep-btn, .sleep-info').count(), 0, 'no sleep button');
   await c3.close();
 });

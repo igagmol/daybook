@@ -180,6 +180,14 @@ La pantalla principal tiene ahora 8 botones: Shopping, Meals, Tasks, Events, **L
 - En el calendario sale el ✓ en cuanto hay **1 pulsación**, con el número (1, 2 o 3). La racha cuenta los días con al menos una. **Undo** quita la última pulsación de hoy.
 - Los días antiguos que solo tenían Language ya no cuentan en el calendario ni en la racha.
 
+### Waste/Boost (versión 1.9.0)
+- **Waste** pasa a llamarse **Waste/Boost** y su icono es una papelera con un cohete saliendo de ella.
+- Dentro, el botón grande se divide en dos mitades: **Wasted** (izquierda, igual que antes: tiempo perdido) y **Boosted** (derecha, verde: tiempo de ultrafoco, por ejemplo lo que has trabajado con cronómetro totalmente centrado).
+- **Boosted** funciona igual que Wasted: escribe los minutos o toca **+5 / +10 / +15 / +30 min**; se van sumando en el día. Debajo del calendario salen los dos totales de hoy ("55 min wasted", "1 h 30 min boosted").
+- En el calendario cada día lleva sus dos totales: el de Wasted en rojo y el de Boosted en verde, para ver si el tiempo de ultrafoco va creciendo.
+- **Undo** quita lo último que añadiste hoy, sea Wasted o Boosted.
+- El botón de la pantalla principal muestra los dos totales de hoy (papelera y cohete). Los datos de Boosted se guardan aparte (colección `boost`) y se sincronizan con Drive igual que el resto; el historial de Waste se conserva tal cual.
+
 ## 7. Inicio de sesión dentro de la app del iPhone (lo que he averiguado)
 
 - La app usa primero la ventana emergente oficial de Google (Google Identity Services).

@@ -13,7 +13,7 @@ import { createEvents } from './sections/events.js';
 import { createTasks } from './sections/tasks.js';
 import { createNotes } from './sections/notes.js';
 import { createHabits, habitsLevel } from './sections/daily.js';
-import { createWaste, wasteToday } from './sections/waste.js';
+import { createWaste, wasteToday, boostToday } from './sections/waste.js';
 import { openAccountSheet } from './sections/account.js';
 
 let today = todayStr();
@@ -24,7 +24,7 @@ const TILES = [
   ['meals', 'Meals', 'tomato'],
   ['tasks', 'Tasks', 'check'],
   ['events', 'Events', 'calendar'],
-  ['waste', 'Waste', 'trash'],
+  ['waste', 'Waste/Boost', 'trashRocket'],
   ['habits', 'Habits', 'smile'],
   ['water', 'Water', null],
   ['notes', 'Notes', 'pencil'],
@@ -216,10 +216,15 @@ function renderDailyTiles() {
   }
   const sub = document.getElementById('waste-sub');
   if (sub) {
-    const m = wasteToday(today);
-    sub.hidden = !m;
-    sub.textContent = m ? formatMinutes(m) : '';
-    sub.closest('.tile').setAttribute('aria-label', `Waste${m ? `, ${formatMinutes(m)} today` : ''}`);
+    const w = wasteToday(today);
+    const b = boostToday(today);
+    sub.hidden = !w && !b;
+    sub.replaceChildren(...[
+      w ? el('span', { class: 'sub-waste' }, [icon('trash', 14), formatMinutes(w)]) : null,
+      b ? el('span', { class: 'sub-boost' }, [icon('rocket', 14), formatMinutes(b)]) : null,
+    ].filter(Boolean));
+    const said = [w ? `${formatMinutes(w)} wasted` : '', b ? `${formatMinutes(b)} boosted` : ''].filter(Boolean).join(', ');
+    sub.closest('.tile').setAttribute('aria-label', `Waste/Boost${said ? `, ${said} today` : ''}`);
   }
   document.querySelector('.tile-water')?._paint();
 }
