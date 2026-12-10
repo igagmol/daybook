@@ -6,7 +6,7 @@ import { Resvg } from '@resvg/resvg-js';
 const svg = readFileSync(new URL('../icons-src/icon.svg', import.meta.url));
 mkdirSync(new URL('../icons/', import.meta.url), { recursive: true });
 for (const [size, name] of [[180, 'apple-touch-icon.png'], [192, 'icon-192.png'], [512, 'icon-512.png']]) {
-  const png = new Resvg(svg, { fitTo: { mode: 'width', value: size }, background: '#D2E4F6' }).render().asPng();
+  const png = new Resvg(svg, { fitTo: { mode: 'width', value: size }, background: '#E3123B' }).render().asPng();
   writeFileSync(new URL(`../icons/${name}`, import.meta.url), png);
   console.log(`icons/${name} (${size}x${size})`);
 }

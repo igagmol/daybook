@@ -1,6 +1,6 @@
 // Daybook service worker. Cache-first for same-origin GET requests.
 // VERSION is updated by scripts/bump-version.mjs together with config.js.
-const VERSION = '2.2.2';
+const VERSION = '2.3.0';
 const CACHE = `daybook-v${VERSION}`;
 
 const FILES = [
