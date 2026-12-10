@@ -6,10 +6,14 @@ import * as store from './store.js';
 import { el, icon, showToast, hideToast } from './ui.js';
 import { formatShort, formatLong, parseDate } from './dates.js';
 import { sortTasks, sortEvents, isOverdue, eventAlert, HABITS, habitLevel, habitPaint } from './logic.js';
-import { habitCount, addOne, takeOne, countText } from './sections/habit.js';
+import { habitCount, addOne, takeOne, countText, habitLabel } from './sections/habit.js';
 
 const PREVIEW_ROWS = 3;
 const TASK_ROWS = 4;
+const REMINDERS = [
+  ['french', 'bubble'],
+  ['god', 'cross'],
+];
 const HABIT_TILES = [
   ['water', null],
   ['meditation', 'lotus'],
@@ -168,22 +172,34 @@ export function createHome(opts) {
   /* ----- Habit tiles ----- */
   function habitTile(id, ic) {
     const h = HABITS[id];
-    const art = id === 'water' ? buildBottle() : icon(ic, 30);
+    const art = id === 'water' ? buildBottle() : icon(ic, h.reminder ? 22 : 30);
+    const labelEl = el('span', { class: 'tile-label', text: h.title });
+    const noteEl = h.reminder ? el('span', { class: 'remind-sub' }) : null;
     const count = el('span', { class: 'habit-count' });
     const pips = h.max === Infinity || h.max > 3 ? null : el('span', { class: 'habit-pips', 'aria-hidden': 'true' },
       Array.from({ length: h.max }, () => el('span', { class: 'pip' })));
-    const main = el('button', { type: 'button', class: 'habit-main' }, [
-      el('span', { class: 'habit-art' }, [art]),
-      el('span', { class: 'habit-foot' }, [
-        el('span', { class: 'tile-label', text: h.title }),
-        el('span', { class: 'habit-meta' }, [count, pips]),
-      ]),
-    ]);
-    const open = el('button', { type: 'button', class: 'habit-open', 'aria-label': `Open ${h.title}`, onclick: () => opts.openPanel(id) }, [icon('arrow', 18)]);
-    const node = el('div', { class: `tile habit-tile tile-${id}`, 'data-id': id }, [main, open]);
+    const main = h.reminder
+      ? el('button', { type: 'button', class: 'habit-main remind-main' }, [
+        el('span', { class: 'habit-art' }, [art]),
+        el('span', { class: 'remind-text' }, [labelEl, noteEl]),
+        count,
+      ])
+      : el('button', { type: 'button', class: 'habit-main' }, [
+        el('span', { class: 'habit-art' }, [art]),
+        el('span', { class: 'habit-foot' }, [
+          labelEl,
+          el('span', { class: 'habit-meta' }, [count, pips]),
+        ]),
+      ]);
+    const open = el('button', { type: 'button', class: 'habit-open', 'aria-label': `Open ${h.title}`, onclick: () => opts.openPanel(id) }, [icon('arrow', h.reminder ? 16 : 18)]);
+    const node = el('div', { class: `tile habit-tile${h.reminder ? ' remind-tile' : ''} tile-${id}`, 'data-id': id }, [main, open]);
 
     node._paint = () => {
       const n = habitCount(id, today());
+      const { label, note } = habitLabel(id);
+      labelEl.textContent = label;
+      if (noteEl) { noteEl.textContent = note; noteEl.hidden = !note; }
+      open.setAttribute('aria-label', `Open ${label}`);
       node.dataset.level = String(habitLevel(h.kind, n));
       const paint = habitPaint(h.kind, n);
       node.style.background = paint ? paint.bg : '';
@@ -194,7 +210,7 @@ export function createHome(opts) {
       if (pips) [...pips.children].forEach((p, j) => p.classList.toggle('on', j < n));
       if (id === 'water') art._fill(n);
       const hint = h.max === Infinity ? 'Tap to add one' : n >= h.max ? 'Done for today' : 'Tap to add one';
-      main.setAttribute('aria-label', `${h.title}, ${h.max === Infinity ? `${n} today` : `${n} of ${h.max} today`}. ${hint}, long press to take one back.`);
+      main.setAttribute('aria-label', `${label}, ${h.max === Infinity ? `${n} today` : `${n} of ${h.max} today`}. ${hint}, long press to take one back.`);
     };
 
     // Long press takes one back (for a tap by mistake).
@@ -206,7 +222,7 @@ export function createHome(opts) {
       cancelHold();
       holdTimer = setTimeout(() => {
         held = true;
-        if (takeOne(id, today()) !== null) flashToast(`${h.title}: one taken back`);
+        if (takeOne(id, today()) !== null) flashToast(`${habitLabel(id).label}: one taken back`);
       }, 550);
     });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) main.addEventListener(ev, cancelHold);
@@ -223,9 +239,10 @@ export function createHome(opts) {
     return node;
   }
 
+  const remindTiles = REMINDERS.map(([id, ic]) => habitTile(id, ic));
   const habitTiles = HABIT_TILES.map(([id, ic]) => habitTile(id, ic));
 
-  const grid = el('nav', { class: 'tiles', 'aria-label': 'Sections' }, [events.node, tasks.node, ...habitTiles]);
+  const grid = el('nav', { class: 'tiles', 'aria-label': 'Sections' }, [events.node, tasks.node, ...remindTiles, ...habitTiles]);
   const node = el('main', { class: 'home', id: 'home' }, [header, grid]);
 
   function render() {
@@ -234,7 +251,7 @@ export function createHome(opts) {
     dateEl.textContent = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
     renderEvents();
     renderTasks();
-    for (const t of habitTiles) t._paint();
+    for (const t of [...remindTiles, ...habitTiles]) t._paint();
   }
 
   /** Element to focus when a section closes. */

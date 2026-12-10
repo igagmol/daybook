@@ -139,7 +139,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   flex: 1; min-height: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1.4fr 1.4fr 1fr 1fr;
+  grid-template-rows: 0.95fr 1.45fr 0.5fr 1fr 1fr;
   gap: 12px;
 }
 
@@ -252,6 +252,18 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .habit-open svg { stroke-width: 2.2; }
 .habit-open:active { background: rgba(255, 255, 255, 0.85); }
+
+/* Reminder bars (French, God): thin, side by side under Tasks */
+.remind-tile { border-radius: 20px; }
+.remind-main { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding: 0 44px 0 12px; }
+.remind-main .habit-art svg { width: 22px; height: 22px; stroke-width: 2; }
+.remind-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.remind-text .tile-label { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.remind-sub { font-size: 11px; font-weight: 600; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.remind-main .habit-count { font-size: 19px; }
+.remind-tile .habit-open { top: 50%; right: 6px; transform: translateY(-50%); width: 30px; height: 30px; }
+.remind-note { width: 100%; text-align: center; font-size: 19px; font-weight: 650; letter-spacing: -0.01em; color: var(--ink-1); padding: 2px 8px 4px; }
+.edit-btn { min-height: 30px; }
 
 .habit-tile[data-level="1"] { background: linear-gradient(155deg, #E3F8E9, var(--green-1)); color: var(--green-fg); }
 .habit-tile[data-level="2"] { background: linear-gradient(155deg, #9BE8B0, var(--green-2)); color: var(--green-fg); }

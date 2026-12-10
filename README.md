@@ -120,6 +120,8 @@ Arriba la fecha de hoy y el botón de cuenta. Debajo, 6 secciones:
 
 - **Events** (ancho completo): muestra los eventos de **hoy**. La **×** de cada uno lo borra ahí mismo. Si hoy no hay nada, enseña el siguiente evento (y un punto amarillo si es mañana o pasado). El **+** añade un evento; tocando el título entras a la sección completa (calendario, lista, otros días).
 - **Tasks** (ancho completo): las **4 tareas más importantes** (por prioridad y luego fecha). El círculo las tacha y desaparecen. El **+** añade una; tocando el título ves todas.
+- **French** y **God** (versión 2.2.0): dos barras finas, una al lado de la otra, debajo de Tasks. Son recordatorios de cómo quieres vivir: tócalas cada vez que te acuerdes y se iluminan un poco más con cada toque, hasta 10 (French en azul índigo, God en granate). Mantén pulsado para quitar uno. Con la flecha entras: calendario con las veces de cada día, últimos 7 días, racha y **Edit** para cambiar el nombre y la frase.
+- Events ocupa 1/3 menos que antes (con ver 3 eventos basta).
 - **Cuatro hábitos** (2 × 2): **Water**, **Meditation**, **Exercise** y **Finished**.
   - **Toca el cuadro** para sumar uno. **Mantén pulsado** para quitar uno (por si tocaste sin querer). La **flecha** de la esquina abre la sección.
   - **Exercise** (antes "Habits") y **Meditation**: hasta 3 al día. El cuadro pasa de gris a verde (Exercise) o a naranja (Meditation), más intenso con cada toque.

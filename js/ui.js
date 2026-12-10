@@ -36,6 +36,8 @@ const PATHS = {
   dumbbell: '<path d="M6.5 7v10M17.5 7v10M3.8 9.5v5M20.2 9.5v5M6.5 12h11"/>',
   // Finished: a flag on a pole.
   flag: '<path d="M5.5 21V4M5.5 4.5h11.3l-2.3 3.7 2.3 3.7H5.5"/>',
+  bubble: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-7.5L7 20.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 10h8M8 13h5"/>',
+  cross: '<path d="M12 3.5v17M7 8.5h10"/>',
   arrow: '<path d="M8 16l8-8M9.5 8H16v6.5"/>',
 };
 

@@ -7,7 +7,9 @@ const counts = (obj) => new Map(Object.entries(obj));
 // 2026-12-06 and 2026-12-13 are Sundays.
 
 test('habits: four habits with their limits and goals', () => {
-  assert.deepEqual(Object.keys(HABITS), ['water', 'meditation', 'exercise', 'finished']);
+  assert.deepEqual(Object.keys(HABITS), ['water', 'meditation', 'exercise', 'finished', 'french', 'god']);
+  assert.equal(HABITS.french.max, Infinity);
+  assert.equal(HABITS.god.reminder, true);
   assert.equal(HABITS.exercise.max, 3);
   assert.equal(HABITS.meditation.max, 3);
   assert.equal(HABITS.water.max, 5);
@@ -66,6 +68,8 @@ test('colours: every press is stronger; Finished keeps growing up to 10', () => 
   for (let n = 1; n < 10; n++) assert.ok(t('finished', n) < t('finished', n + 1), `finished ${n}`);
   assert.equal(t('finished', 10), t('finished', 25));
   assert.match(habitPaint('meditation', 3).solid, /^hsl\(28 /);
+  for (let n = 1; n < 10; n++) assert.ok(t('god', n) < t('god', n + 1) && t('french', n) < t('french', n + 1));
+  assert.notEqual(habitPaint('french', 5).solid, habitPaint('water', 5).solid);
 });
 
 test('levels: grey, then three greens', () => {

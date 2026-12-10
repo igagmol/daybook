@@ -233,6 +233,9 @@ export const HABITS = {
   meditation: { kind: 'meditation', title: 'Meditation', max: 3, goal: 1 },
   exercise: { kind: 'exercise', title: 'Exercise', max: 3, goal: 1 },
   finished: { kind: 'finished', title: 'Finished', max: Infinity, goal: 1 },
+  // Life reminders (thin bars under Tasks): tap each time you remember. Name and phrase are editable.
+  french: { kind: 'french', title: 'French', note: 'Think in French', max: Infinity, goal: 1, reminder: true },
+  god: { kind: 'god', title: 'God', note: 'Live giving thanks to God', max: Infinity, goal: 1, reminder: true },
 };
 
 /** Exercise and Meditation: presses allowed per day. */
@@ -255,7 +258,7 @@ export function habitDays(checkins, kind = 'exercise', max = HABITS[kind]?.max ?
  */
 export function habitLevel(kind, n) {
   if (!n) return 0;
-  if (kind === 'finished' || kind === 'water') return n >= 5 ? 3 : n >= 3 ? 2 : 1;
+  if (kind === 'finished' || kind === 'water' || kind === 'french' || kind === 'god') return n >= 5 ? 3 : n >= 3 ? 2 : 1;
   return Math.min(n, 3);
 }
 
@@ -269,6 +272,8 @@ const PAINT = {
   meditation: { h: 28, s: [90, 100], l: [86, 54], steps: 3 },
   water: { h: 203, s: [80, 92], l: [88, 50], steps: 5 },
   finished: { h: 268, s: [60, 92], l: [90, 56], steps: 10 },
+  french: { h: 226, s: [70, 88], l: [91, 50], steps: 10 },
+  god: { h: 350, s: [45, 68], l: [91, 31], steps: 10 },
 };
 
 export function habitPaint(kind, n) {
