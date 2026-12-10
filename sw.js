@@ -1,6 +1,6 @@
 // Daybook service worker. Cache-first for same-origin GET requests.
 // VERSION is updated by scripts/bump-version.mjs together with config.js.
-const VERSION = '1.9.0';
+const VERSION = '2.0.0';
 const CACHE = `daybook-v${VERSION}`;
 
 const FILES = [
@@ -18,14 +18,10 @@ const FILES = [
   './js/sync.js',
   './js/ui.js',
   './js/sections/account.js',
-  './js/sections/daily.js',
+  './js/home.js',
   './js/sections/events.js',
-  './js/sections/meals.js',
-  './js/sections/money.js',
-  './js/sections/notes.js',
-  './js/sections/shopping.js',
+  './js/sections/habit.js',
   './js/sections/tasks.js',
-  './js/sections/waste.js',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',

@@ -1,7 +1,10 @@
 // Local storage layer. localStorage is the source of truth for instant use.
 // Every key is prefixed with "daybook:v1:" because all GitHub Pages projects share one origin.
 import { emptyData, normalize, live, COLLECTIONS } from './merge.js';
-import { migrateRecipes } from './logic.js';
+import { migrateHabitsToExercise } from './logic.js';
+
+/** Data migrations run on load and after each sync. True when something changed (then uploaded). */
+const migrate = (d) => migrateHabitsToExercise(d, stamp);
 
 export const PREFIX = 'daybook:v1:';
 export const LOCAL_NS = 'local';
@@ -60,7 +63,7 @@ export function uuid() {
 export function open(namespace) {
   ns = namespace;
   data = normalize(readJSON(key(ns, 'data')));
-  if (migrateRecipes(data, stamp)) persist('local');
+  if (migrate(data)) persist('local');
   emit('open');
 }
 
@@ -175,6 +178,6 @@ export function setNote(text) {
 /** Replace everything with merged data. `source` is "sync" or "local" (import). */
 export function replaceData(next, source = 'sync') {
   data = normalize(structuredClone(next));
-  // Recipes in the old notes format can arrive from another device: migrate and upload them.
-  persist(migrateRecipes(data, stamp) ? 'local' : source);
+  // Old "habits" check-ins can arrive from another device: migrate them to "exercise" and upload.
+  persist(migrate(data) ? 'local' : source);
 }

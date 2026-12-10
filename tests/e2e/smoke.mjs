@@ -48,7 +48,11 @@ async function newPage(opts = {}) {
 }
 
 const shot = (page, name) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
-const openSection = async (page, label) => { await page.locator('.tile', { has: page.locator('.tile-label', { hasText: new RegExp(`^${label}$`) }) }).click(); await page.waitForTimeout(260); };
+const openSection = async (page, label) => { await page.getByRole('button', { name: `Open ${label}`, exact: true }).click(); await page.waitForTimeout(260); };
+const tileLevel = (page, id) => page.locator(`.tile-${id}`).getAttribute('data-level');
+const tapTile = async (page, id, times = 1) => { for (let i = 0; i < times; i++) { await page.locator(`.tile-${id} .habit-main`).click(); await page.waitForTimeout(60); } };
+const count = (page, id) => page.locator(`.tile-${id} .habit-count`).textContent();
+async function longPress(page, locator) { const box = await locator.boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(800); await page.mouse.up(); await page.waitForTimeout(100); }
 const closeTopSheet = async (page) => { await page.keyboard.press('Escape'); await page.waitForTimeout(260); };
 const isoIn = (page, n) => page.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, n);
 const back = async (page) => { await page.locator('.panel.open .back-btn').click(); await page.waitForTimeout(260); };
@@ -76,275 +80,187 @@ currentPage = page;
 await page.goto(BASE);
 await page.waitForSelector('.tile');
 
-await step('home: eight tiles fill the screen, no overflow', async () => {
+await step('home: date, Events and Tasks cards (full width), four habit tiles, no overflow', async () => {
   await shot(page, '01-home');
   const vp = page.viewportSize();
-  const tiles = await page.locator('.tile').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
-  assert.equal(tiles.length, 8);
-  const bottom = Math.max(...tiles.map((t) => t.bottom));
-  const top = Math.min(...tiles.map((t) => t.top));
-  assert.ok(top >= 0 && top < 80, `top ${top}`);
-  assert.ok(bottom > vp.height - 130 && bottom <= vp.height - 50, `tiles bottom ${bottom} of ${vp.height}`);
+  const boxes = await page.locator('.tile').evaluateAll((els) => els.map((e) => ({ id: e.dataset.id, ...e.getBoundingClientRect().toJSON() })));
+  assert.deepEqual(boxes.map((b) => b.id), ['events', 'tasks', 'water', 'meditation', 'exercise', 'finished']);
+  const [ev, ta, wa, me, ex, fi] = boxes;
+  assert.ok(Math.abs(ev.width - ta.width) < 1 && ev.width > 2 * wa.width, 'Events and Tasks take two squares');
+  assert.ok(ev.bottom <= ta.top && ta.bottom <= wa.top, 'Events, then Tasks, then habits');
+  assert.ok(Math.abs(wa.top - me.top) < 1 && Math.abs(ex.top - fi.top) < 1 && ex.top > wa.top, '2 x 2 habits');
+  const bottom = Math.max(...boxes.map((t) => t.bottom));
+  assert.ok(bottom <= vp.height, `tiles bottom ${bottom} of ${vp.height}`);
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(sw <= vp.width, 'no horizontal overflow');
-  const labels = await page.locator('.tile-label').allTextContents();
-  assert.deepEqual(labels, ['Shopping', 'Meals', 'Tasks', 'Events', 'Waste/Boost', 'Habits', 'Water', 'Notes']);
+  assert.deepEqual(await page.locator('.tile-label').allTextContents(), ['Events', 'Tasks', 'Water', 'Meditation', 'Exercise', 'Finished']);
+  assert.equal(await page.locator('.home-date').count(), 1);
+  for (const gone of ['Shopping', 'Meals', 'Notes', 'Waste/Boost', 'Habits']) {
+    assert.equal(await page.getByRole('button', { name: `Open ${gone}`, exact: true }).count(), 0, `${gone} removed`);
+  }
 });
 
-const tileLevel = (page, id) => page.locator(`.tile-${id}`).getAttribute('data-level');
+await step('exercise and meditation: tap from home up to 3, grey to green, long press takes one back, section shows calendar and undo', async () => {
+  for (const id of ['exercise', 'meditation']) {
+    assert.equal(await tileLevel(page, id), '0');
+    assert.equal(await count(page, id), '0/3');
+    await tapTile(page, id, 4);
+    assert.equal(await page.locator('.panel.open').count(), 0, 'a tap opens nothing');
+    assert.equal(await tileLevel(page, id), '3');
+    assert.equal(await count(page, id), '3/3');
+    await longPress(page, page.locator(`.tile-${id} .habit-main`));
+    assert.equal(await count(page, id), '2/3');
+    assert.equal(await tileLevel(page, id), '2');
+  }
+  await shot(page, '02-home-habits');
+  await openSection(page, 'Exercise');
+  const p = page.locator('#p-exercise');
+  assert.equal(await p.locator('.daily-day.today .mark').count(), 1);
+  assert.equal(await p.locator('.week-day').count(), 7);
+  assert.equal(await p.locator('.week-day.today .week-num').textContent(), '2');
+  assert.equal(await p.locator('.streak').textContent(), '1-day streak');
+  await p.locator('.done-btn').click();
+  assert.ok(await p.locator('.done-btn').isDisabled());
+  await shot(page, '03-exercise');
+  await p.getByRole('button', { name: 'Undo' }).click();
+  await back(page);
+  assert.equal(await count(page, 'exercise'), '2/3');
+  await page.reload(); await page.waitForSelector('.tile');
+  assert.equal(await count(page, 'exercise'), '2/3');
+  assert.equal(await count(page, 'meditation'), '2/3');
+});
 
-await step('habits: one Done button, up to 3 a day, green tile, old Language and sleep data ignored', async () => {
-  assert.equal(await tileLevel(page, 'habits'), '0');
-  const y1 = await isoIn(page, -1);
-  const y2 = await isoIn(page, -2);
-  await page.evaluate(([y1, y2]) => {
+await step('exercise: old Habits data becomes Exercise; Sundays do not break the streak', async () => {
+  const days = await page.evaluate(() => {
+    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const out = [];
+    const d = new Date();
+    for (let i = 1; out.length < 8; i++) {
+      const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - i);
+      out.push({ date: iso(x), sunday: x.getDay() === 0 });
+    }
+    return out;
+  });
+  // Every day of the last 8 except Sundays, stored as old "habits" check-ins.
+  const done = days.filter((d) => !d.sunday);
+  await page.evaluate((done) => {
+    const k = 'daybook:v1:local:data';
+    const data = JSON.parse(localStorage.getItem(k));
+    data.checkins = data.checkins.filter((c) => c.kind !== 'exercise');
+    for (const d of done) data.checkins.push({ id: `habits:${d.date}`, kind: 'habits', date: d.date, count: 1, createdAt: 1, updatedAt: 1 });
+    localStorage.setItem(k, JSON.stringify(data));
+  }, done);
+  await page.reload(); await page.waitForSelector('.tile');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('daybook:v1:local:data')).checkins);
+  assert.equal(stored.filter((c) => c.kind === 'habits' && !c.deletedAt).length, 0, 'old habits migrated');
+  assert.equal(stored.filter((c) => c.kind === 'exercise' && !c.deletedAt).length, done.length);
+  await openSection(page, 'Exercise');
+  assert.equal(await page.locator('#p-exercise .streak').textContent(), `${done.length}-day streak · keep it going today`);
+  await back(page);
+});
+
+await step('finished: tap as many times as wanted, count per day in the calendar', async () => {
+  assert.equal(await count(page, 'finished'), '0');
+  await tapTile(page, 'finished', 7);
+  assert.equal(await count(page, 'finished'), '7');
+  assert.equal(await tileLevel(page, 'finished'), '3');
+  await openSection(page, 'Finished');
+  const p = page.locator('#p-finished');
+  assert.equal(await p.locator('.daily-day.today .mark-big').textContent(), '7');
+  assert.equal(await p.locator('.done-sub').textContent(), '7 finished today');
+  await p.locator('.done-btn').click();
+  assert.equal(await p.locator('.done-sub').textContent(), '8 finished today');
+  await shot(page, '04-finished');
+  await back(page);
+  assert.equal(await count(page, 'finished'), '8');
+});
+
+await step('water: tap fills one glass, 5 = full, long press takes one back, arrow opens the section', async () => {
+  assert.equal(await count(page, 'water'), '0/5');
+  await tapTile(page, 'water', 6);
+  assert.equal(await count(page, 'water'), '5/5');
+  assert.equal(await tileLevel(page, 'water'), '3');
+  await longPress(page, page.locator('.tile-water .habit-main'));
+  assert.equal(await count(page, 'water'), '4/5');
+  await openSection(page, 'Water');
+  assert.equal(await page.locator('#p-water .week-day.today .week-num').textContent(), '4');
+  assert.equal(await page.locator('#p-water .streak').textContent(), 'Start your streak today');
+  await back(page);
+});
+
+await step('events card: today on the home screen, delete from there, next event when nothing today, add with +', async () => {
+  const [past, today, d2] = await Promise.all([-1, 0, 2].map((n) => isoIn(page, n)));
+  await page.evaluate((events) => {
     const k = 'daybook:v1:local:data';
     const d = JSON.parse(localStorage.getItem(k) || '{"version":1}');
-    // Yesterday: one Habit plus an old Language item. The day before: old Language only (ignored now).
-    d.checkins = [
-      { id: `language:${y1}`, kind: 'language', date: y1, count: 1, createdAt: 1, updatedAt: 1 },
-      { id: `habits:${y1}`, kind: 'habits', date: y1, count: 1, createdAt: 2, updatedAt: 2 },
-      { id: `language:${y2}`, kind: 'language', date: y2, count: 1, createdAt: 3, updatedAt: 3 },
-    ];
-    // Old sleep data from v1.7 is dropped safely.
-    d.sleep = [{ id: 's1', start: 1, end: 2, createdAt: 1, updatedAt: 1 }];
+    d.events = events;
     localStorage.setItem(k, JSON.stringify(d));
-  }, [y1, y2]);
+  }, [
+    { id: 'p', title: 'Old', date: past, time: '', createdAt: 1, updatedAt: 1 },
+    { id: 'e2', title: 'Soon', date: d2, time: '', createdAt: 2, updatedAt: 2 },
+    { id: 'a', title: 'Gym class', date: today, time: '18:00', createdAt: 3, updatedAt: 3 },
+    { id: 'b', title: 'Dentist', date: today, time: '09:30', createdAt: 4, updatedAt: 4 },
+  ]);
   await page.reload(); await page.waitForSelector('.tile');
-  await openSection(page, 'Habits');
-  const p = page.locator('#p-habits');
-  assert.equal(await p.locator('.done-btn').count(), 1, 'a single Done button');
-  assert.equal(await p.locator('.done-language').count(), 0, 'no Language button');
-  assert.equal(await p.locator('.daily-day .mark').count(), 1, 'only the Habit day has a tick');
-  assert.equal(await p.locator('.streak').textContent(), '1-day streak · keep it going today');
-  const habit = p.locator('.done-habits');
-  await shot(page, '20-habits-before');
-  await habit.click();
-  assert.equal(await p.locator('.daily-day.today .mark').getAttribute('class'), 'mark mark-1');
-  assert.equal(await p.locator('.streak').textContent(), '2-day streak');
-  await back(page);
-  assert.equal(await tileLevel(page, 'habits'), '1');
-  await shot(page, '21-home-habits-1');
-  await openSection(page, 'Habits');
-  await habit.click();
-  await habit.click();
-  assert.ok(await habit.isDisabled(), 'Habit 3 times a day');
-  assert.equal(await habit.getAttribute('aria-label'), 'Habit done, 3 of 3 today');
-  assert.equal(await p.locator('.daily-day.today .mark').getAttribute('class'), 'mark mark-3');
-  await shot(page, '22-habits-full');
-  await back(page);
-  assert.equal(await tileLevel(page, 'habits'), '3');
-  await shot(page, '23-home-habits-bright');
-  await openSection(page, 'Habits');
-  await p.getByRole('button', { name: 'Undo' }).click();
-  assert.ok(await habit.isEnabled());
-  await back(page);
-  assert.equal(await tileLevel(page, 'habits'), '2');
-  await page.reload(); await page.waitForSelector('.tile');
-  assert.equal(await tileLevel(page, 'habits'), '2');
-  assert.equal(await page.evaluate(() => 'sleep' in JSON.parse(localStorage.getItem('daybook:v1:local:data'))), false, 'sleep key gone after save');
-});
-
-await step('waste: + adds minutes, they add up, calendar shows the total, undo', async () => {
-  await openSection(page, 'Waste/Boost');
-  const p = page.locator('#p-waste');
-  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: nothing wasted');
-  await p.getByRole('button', { name: 'Add wasted minutes' }).click();
-  await page.waitForTimeout(260);
-  const input = page.locator('.sheet input');
-  assert.ok(await input.evaluate((n) => n === document.activeElement), 'minutes field focused');
-  assert.equal(await input.getAttribute('inputmode'), 'numeric');
-  await shot(page, '24-waste-sheet');
-  await input.fill('25');
-  await input.press('Enter');
-  await page.waitForTimeout(260);
-  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 25 min wasted');
-  await p.getByRole('button', { name: 'Add wasted minutes' }).click();
-  await page.waitForTimeout(260);
-  await page.locator('.sheet').getByRole('button', { name: '+30 min' }).click();
-  await page.waitForTimeout(260);
-  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 55 min wasted');
-  await p.getByRole('button', { name: 'Add wasted minutes' }).click();
-  await page.waitForTimeout(260);
-  await page.locator('.sheet input').fill('10');
-  await page.locator('.sheet').getByRole('button', { name: 'Add', exact: true }).click();
-  await page.waitForTimeout(260);
-  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 1 h 5 min wasted');
-  assert.equal(await p.locator('.daily-day.today .waste-mark').textContent(), '1h05');
-  await shot(page, '25-waste');
-  await p.getByRole('button', { name: 'Undo' }).click();
-  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 55 min wasted');
-  await back(page);
-  assert.equal(await page.locator('#waste-sub').textContent(), '55 min');
-  await page.reload(); await page.waitForSelector('.tile');
-  assert.equal(await page.locator('#waste-sub').textContent(), '55 min');
-});
-
-await step('boost: Boosted sits next to Wasted, adds its own minutes, undo takes the latest of either', async () => {
-  await openSection(page, 'Waste/Boost');
-  const p = page.locator('#p-waste');
-  const wasted = p.getByRole('button', { name: 'Add wasted minutes' });
-  const boosted = p.getByRole('button', { name: 'Add boosted minutes' });
-  const [bw, bb] = [await wasted.boundingBox(), await boosted.boundingBox()];
-  assert.ok(Math.abs(bw.y - bb.y) < 1 && Math.abs(bw.width - bb.width) < 1 && bb.x > bw.x, 'two halves side by side');
-  assert.equal(await p.locator('.boost-total').textContent(), 'Today: nothing boosted');
-  await boosted.click();
-  await page.waitForTimeout(260);
-  assert.equal(await page.locator('.sheet-title, .sheet h2').first().textContent(), 'Time boosted');
-  await page.locator('.sheet input').fill('90');
-  await page.locator('.sheet input').press('Enter');
-  await page.waitForTimeout(260);
-  assert.equal(await p.locator('.boost-total').textContent(), 'Today: 1 h 30 min boosted');
-  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 55 min wasted');
-  assert.equal(await p.locator('.daily-day.today .boost-mark').textContent(), '1h30');
-  assert.equal(await p.locator('.daily-day.today .waste-mark:not(.boost-mark)').textContent(), '55m');
-  await shot(page, '26-waste-boost');
-  await boosted.click();
-  await page.waitForTimeout(260);
-  await page.locator('.sheet').getByRole('button', { name: '+15 min' }).click();
-  await page.waitForTimeout(260);
-  assert.equal(await p.locator('.boost-total').textContent(), 'Today: 1 h 45 min boosted');
-  await p.getByRole('button', { name: 'Undo' }).click();
-  assert.equal(await p.locator('.boost-total').textContent(), 'Today: 1 h 30 min boosted');
-  assert.equal(await p.locator('.waste-total:not(.boost-total)').textContent(), 'Today: 55 min wasted');
-  await back(page);
-  assert.equal(await page.locator('#waste-sub').textContent(), '55 min1 h 30 min');
-  await shot(page, '27-home-waste-boost');
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('daybook:v1:local:data')).boost.filter((e) => !e.deletedAt).length), 1);
-});
-
-await step('shopping: add several, swipe-delete, clear all, persistence', async () => {
-  await openSection(page, 'Shopping');
-  await page.getByRole('button', { name: 'Add item' }).click();
-  const input = page.locator('.sheet input');
-  for (const t of ['Milk', 'Eggs', 'Bread']) { await input.fill(t); await input.press('Enter'); }
-  assert.equal(await input.inputValue(), '');
-  assert.ok(await input.evaluate((n) => n === document.activeElement), 'field stays focused');
-  await shot(page, '02-shopping-sheet');
-  await tapBackdrop(page);
-  assert.deepEqual(await page.locator('#p-shopping .row-text').allTextContents(), ['Milk', 'Eggs', 'Bread']);
-  await swipeLeft(page, page.locator('#p-shopping .swipe-row').nth(1));
-  assert.deepEqual(await page.locator('#p-shopping .row-text').allTextContents(), ['Milk', 'Bread']);
-  // short swipe reveals the button; tapping it deletes
-  await swipeLeft(page, page.locator('#p-shopping .swipe-row').nth(1), 0.3);
-  await page.locator('#p-shopping .swipe-row.is-open .swipe-action').click({ position: { x: (await page.locator('#p-shopping .swipe-row.is-open').boundingBox()).width - 40, y: 26 } });
+  const card = page.locator('.tile-events');
+  assert.deepEqual(await card.locator('.row-title').allTextContents(), ['Dentist', 'Gym class']);
+  assert.ok(await card.locator('.card-dot').isHidden());
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('daybook:v1:local:data')).events);
+  assert.ok(stored.find((e) => e.id === 'p').deletedAt, 'past event deleted');
+  await card.getByRole('button', { name: 'Delete Dentist' }).click();
+  await card.getByRole('button', { name: 'Delete Gym class' }).click();
+  assert.equal(await card.locator('.row-title').count(), 0);
+  assert.match(await card.locator('.card-empty').textContent(), /Nothing today.*Soon/);
+  assert.ok(await card.locator('.card-dot').isVisible(), 'yellow dot: event in 2 days');
+  await card.getByRole('button', { name: 'Add event' }).click();
   await page.waitForTimeout(300);
-  assert.deepEqual(await page.locator('#p-shopping .row-text').allTextContents(), ['Milk']);
-  await shot(page, '03-shopping');
-  await page.reload(); await page.waitForSelector('.tile');
-  await openSection(page, 'Shopping');
-  assert.deepEqual(await page.locator('#p-shopping .row-text').allTextContents(), ['Milk']);
-  await page.getByRole('button', { name: 'Clear all' }).click();
-  await page.waitForTimeout(250);
-  await page.locator('.sheet').getByRole('button', { name: 'Cancel' }).click();
-  await page.waitForTimeout(250);
-  assert.equal(await page.locator('#p-shopping .row-text').count(), 1);
-  await page.getByRole('button', { name: 'Clear all' }).click();
-  await page.waitForTimeout(250);
-  await page.locator('.sheet').getByRole('button', { name: 'Clear', exact: true }).click();
-  await page.waitForTimeout(250);
-  assert.equal(await page.locator('#p-shopping .row-text').count(), 0);
-  await page.getByRole('button', { name: 'Add item' }).click();
-  await page.locator('.sheet input').fill('Coffee'); await page.locator('.sheet input').press('Enter');
-  await tapBackdrop(page);
-  await back(page);
+  const f = page.locator('.sheet').last();
+  await f.locator('input[type=text]').fill('Lunch with Ana');
+  await f.getByRole('button', { name: 'Add' }).click();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await card.locator('.row-title').allTextContents(), ['Lunch with Ana']);
 });
 
-await step('meals: 7 chips, new recipe assigned, swipe removes from day only, manage + delete with confirmation', async () => {
-  await openSection(page, 'Meals');
-  const chips = page.locator('.day-chip');
-  assert.equal(await chips.count(), 7);
-  assert.equal(await chips.first().locator('.chip-wd').textContent(), 'Today');
-  assert.equal(await chips.first().getAttribute('aria-selected'), 'true');
-  assert.equal(await page.locator('.meal-card .card-title').allTextContents().then((x) => x.join(',')), 'Breakfast,Lunch,Snack,Dinner');
-  await page.getByRole('button', { name: 'Add to Lunch' }).click();
-  await page.waitForTimeout(250);
-  await page.getByRole('button', { name: 'New recipe' }).click();
-  await page.waitForTimeout(250);
-  await page.locator('.sheet').last().locator('input').first().fill('Lentil soup');
-  const ingInput = page.locator('.sheet').last().getByRole('textbox', { name: 'Add an ingredient' });
-  await ingInput.fill('Cumin');
-  await ingInput.press('Enter');
-  await ingInput.fill('Lentils');
-  await page.locator('.sheet').last().getByRole('button', { name: 'Save' }).click();
-  await page.waitForTimeout(300);
-  // Saving opens the planned meal with its ingredients (typed-but-not-added one included).
-  assert.deepEqual(await page.locator('.sheet').last().locator('.ing-row .row-text').allTextContents(), ['Cumin', 'Lentils']);
-  await closeTopSheet(page);
-  const lunch = page.locator('.meal-card').nth(1);
-  assert.deepEqual(await lunch.locator('.row-text').allTextContents(), ['Lentil soup']);
-  // add the same recipe to dinner via the picker, and to tomorrow
-  await page.getByRole('button', { name: 'Add to Dinner' }).click();
-  await page.waitForTimeout(250);
-  await page.locator('.sheet .pick-row', { hasText: 'Lentil soup' }).click();
-  await page.waitForTimeout(250);
-  await closeTopSheet(page);
-  await chips.nth(1).click();
-  await page.getByRole('button', { name: 'Add to Breakfast' }).click();
-  await page.waitForTimeout(250);
-  await page.locator('.sheet input[type=search]').fill('lent');
-  await page.locator('.sheet .pick-row', { hasText: 'Lentil soup' }).click();
-  await page.waitForTimeout(250);
-  await closeTopSheet(page);
-  await chips.first().click();
-  await shot(page, '04-meals');
-  await swipeLeft(page, page.locator('.meal-card').nth(3).locator('.swipe-row').first());
-  assert.equal(await page.locator('.meal-card').nth(3).locator('.row-text').count(), 0);
-  assert.equal(await page.locator('.meal-card').nth(1).locator('.row-text').count(), 1);
-  // 50+ recipes stay smooth
+await step('tasks card: the 3 most important on the home screen, tick them off there, add with +', async () => {
   await page.evaluate(() => {
     const k = 'daybook:v1:local:data';
     const d = JSON.parse(localStorage.getItem(k));
-    for (let i = 0; i < 60; i++) d.recipes.push({ id: `r${i}`, name: `Recipe ${String(i).padStart(2, '0')}`, notes: '', createdAt: i, updatedAt: i });
+    d.tasks = [
+      { id: 't5', name: 'Low', priority: 5, due: '2030-01-01', createdAt: 1, updatedAt: 1 },
+      { id: 't1', name: 'Top', priority: 1, due: '2030-01-01', createdAt: 2, updatedAt: 2 },
+      { id: 't2', name: 'Second', priority: 2, due: '2030-01-01', createdAt: 3, updatedAt: 3 },
+      { id: 't3', name: 'Third', priority: 3, due: '2020-01-01', createdAt: 4, updatedAt: 4 },
+    ];
     localStorage.setItem(k, JSON.stringify(d));
   });
   await page.reload(); await page.waitForSelector('.tile');
-  await openSection(page, 'Meals');
-  await page.getByRole('button', { name: 'Manage recipes' }).click();
-  await page.waitForTimeout(250);
-  assert.equal(await page.locator('.sheet .pick-row').count(), 61);
-  await shot(page, '05-recipes');
-  await page.locator('.sheet .pick-row', { hasText: 'Lentil soup' }).click();
-  await page.waitForTimeout(250);
-  await page.locator('.sheet').last().getByRole('button', { name: 'Delete' }).click();
-  await page.waitForTimeout(250);
-  const msg = await page.locator('.sheet').last().locator('.sheet-text').textContent();
-  assert.match(msg, /2 planned meals/);
-  await shot(page, '06-recipe-delete-confirm');
-  await page.locator('.sheet').last().getByRole('button', { name: 'Delete' }).click();
-  await page.waitForTimeout(450);
-  assert.equal(await page.locator('.sheet .pick-row', { hasText: 'Lentil soup' }).count(), 0);
-  await tapBackdrop(page);
-  assert.equal(await page.locator('.meal-card .row-text').count(), 0);
+  const card = page.locator('.tile-tasks');
+  assert.deepEqual(await card.locator('.row-title').allTextContents(), ['Top', 'Second', 'Third']);
+  assert.equal(await card.locator('.row-due.overdue').count(), 1);
+  assert.equal(await card.locator('.card-more').textContent(), '+1 more');
+  await shot(page, '05-home-cards');
+  await card.getByRole('button', { name: 'Complete Top' }).click();
+  await page.waitForTimeout(500);
+  assert.deepEqual(await card.locator('.row-title').allTextContents(), ['Second', 'Third', 'Low']);
+  const tomb = await page.evaluate(() => JSON.parse(localStorage.getItem('daybook:v1:local:data')).tasks.find((t) => t.id === 't1').deletedAt);
+  assert.ok(tomb, 'completed task is gone for good');
+  await card.getByRole('button', { name: 'Add task' }).click();
+  await page.waitForTimeout(300);
+  const s = page.locator('.sheet').last();
+  await s.locator('input[type=text]').fill('Urgent');
+  await s.getByRole('radio', { name: '1' }).click();
+  await s.getByRole('button', { name: 'Add' }).click();
+  await page.waitForTimeout(300);
+  assert.equal(await card.locator('.row-title').first().textContent(), 'Urgent');
+  await openSection(page, 'Tasks');
+  assert.equal(await page.locator('#p-tasks .row-text').count(), 4);
   await back(page);
-});
-
-await step('money (tab in Notes): add both directions, colours, swipe-delete, persistence', async () => {
-  await openSection(page, 'Notes');
-  await page.getByRole('tab', { name: 'Money' }).click();
-  for (const [amt, concept, dir] of [['12,5', 'Dinner Ana', 'They owe me'], ['30', 'Concert', 'I owe'], ['4.2', 'Coffee', 'I owe']]) {
-    await page.getByRole('button', { name: 'Add entry' }).click();
-    await page.waitForTimeout(250);
-    const s = page.locator('.sheet').last();
-    assert.equal(await s.locator('input').first().getAttribute('inputmode'), 'decimal');
-    await s.locator('input').first().fill(amt);
-    await s.locator('input').nth(1).fill(concept);
-    await s.getByRole('button', { name: dir }).click();
-    if (concept === 'Dinner Ana') await shot(page, '07-money-form');
-    await s.getByRole('button', { name: 'Add' }).click();
-    await page.waitForTimeout(250);
-  }
-  assert.deepEqual(await page.locator('#p-notes .money-amount').allTextContents(), ['€12.50', '€30.00', '€4.20']);
-  assert.equal(await page.locator('#p-notes .money-owed').count(), 1);
-  assert.equal(await page.locator('#p-notes .money-owe').count(), 2);
-  await shot(page, '08-money');
-  await swipeLeft(page, page.locator('#p-notes .swipe-row').nth(2));
-  await page.reload(); await page.waitForSelector('.tile');
-  await openSection(page, 'Notes');
-  await page.getByRole('tab', { name: 'Money' }).click();
-  assert.deepEqual(await page.locator('#p-notes .row-text').allTextContents(), ['Dinner Ana', 'Concert']);
-  await page.getByRole('tab', { name: 'Notes' }).click();
-  await back(page);
+  await page.evaluate(() => {
+    const k = 'daybook:v1:local:data';
+    const d = JSON.parse(localStorage.getItem(k));
+    d.tasks = []; d.events = [];
+    localStorage.setItem(k, JSON.stringify(d));
+  });
 });
 
 await step('events: month grid (Mon first), add from day sheet, dot, list view, swipe-delete', async () => {
@@ -382,141 +298,6 @@ await step('events: month grid (Mon first), add from day sheet, dot, list view, 
   await back(page);
 });
 
-await step('recipes: old notes become ingredients; catalog suggestions', async () => {
-  await page.evaluate(() => {
-    const k = 'daybook:v1:local:data';
-    const d = JSON.parse(localStorage.getItem(k) || '{"version":1}');
-    d.recipes = [{ id: 'old1', name: 'Paella', notes: 'Arroz.\nGambas\n\nPimiento rojo', createdAt: 1, updatedAt: 1 }];
-    localStorage.setItem(k, JSON.stringify(d));
-  });
-  await page.reload(); await page.waitForSelector('.tile');
-  const d = await page.evaluate(() => JSON.parse(localStorage.getItem('daybook:v1:local:data')));
-  assert.deepEqual(d.recipes.find((r) => r.id === 'old1').ingredients.map((i) => i.name), ['Arroz', 'Gambas', 'Pimiento rojo']);
-  const catalog = d.ingredients.filter((i) => !i.deletedAt).map((i) => i.name);
-  for (const n of ['Arroz', 'Gambas', 'Pimiento rojo', 'Cumin', 'Lentils']) assert.ok(catalog.includes(n), n);
-  // New recipe: suggestions come from the catalog.
-  await openSection(page, 'Meals');
-  await page.getByRole('button', { name: 'Manage recipes' }).click();
-  await page.waitForTimeout(250);
-  await page.getByRole('button', { name: 'Add recipe' }).click();
-  await page.waitForTimeout(250);
-  const s = page.locator('.sheet').last();
-  await s.locator('input').first().fill('Arroz con pollo');
-  await s.getByRole('textbox', { name: 'Add an ingredient' }).fill('ar');
-  assert.deepEqual(await s.locator('.ing-suggest .chip').allTextContents(), ['Arroz']);
-  await s.locator('.ing-suggest .chip', { hasText: 'Arroz' }).click();
-  await s.getByRole('textbox', { name: 'Add an ingredient' }).fill('Pollo');
-  await s.getByRole('button', { name: 'Add ingredient' }).click();
-  assert.deepEqual(await s.locator('.ing-row .row-text').allTextContents(), ['Arroz', 'Pollo']);
-  await shot(page, '05b-recipe-form');
-  await s.getByRole('button', { name: 'Save' }).click();
-  await page.waitForTimeout(300);
-  await page.locator('.sheet').last().getByRole('button', { name: 'Ingredients', exact: true }).click();
-  await page.waitForTimeout(250);
-  assert.deepEqual(await page.locator('.sheet').last().locator('.row-text').allTextContents(), ['Arroz', 'Cumin', 'Gambas', 'Lentils', 'Pimiento rojo', 'Pollo']);
-  // Swipe removes a suggestion from the catalog only.
-  await swipeLeft(page, page.locator('.sheet').last().locator('.swipe-row').nth(1));
-  assert.deepEqual(await page.locator('.sheet').last().locator('.row-text').allTextContents(), ['Arroz', 'Gambas', 'Lentils', 'Pimiento rojo', 'Pollo']);
-  await closeTopSheet(page); await closeTopSheet(page);
-  await back(page);
-});
-
-await step('meals: cart switches send ingredients to Shopping, no duplicates, removal cleans up', async () => {
-  await openSection(page, 'Meals');
-  await page.locator('.day-chip').nth(2).click();
-  await page.getByRole('button', { name: 'Add to Lunch' }).click();
-  await page.waitForTimeout(250);
-  await page.locator('.sheet .pick-row', { hasText: 'Paella' }).click();
-  await page.waitForTimeout(300);
-  const m = page.locator('.sheet').last();
-  assert.deepEqual(await m.locator('.ing-row .row-text').allTextContents(), ['Arroz', 'Gambas', 'Pimiento rojo']);
-  await m.getByRole('switch', { name: /Gambas/ }).click();
-  await m.getByRole('switch', { name: /Arroz/ }).click();
-  assert.equal(await m.getByRole('switch', { name: /Gambas/ }).getAttribute('aria-checked'), 'true');
-  await shot(page, '04b-meal-ingredients');
-  await m.getByRole('switch', { name: /Gambas/ }).click();
-  assert.equal(await m.getByRole('switch', { name: /Gambas/ }).getAttribute('aria-checked'), 'false');
-  await closeTopSheet(page);
-  // Same ingredient from a second meal shows once in Shopping, with a count.
-  await page.getByRole('button', { name: 'Add to Dinner' }).click();
-  await page.waitForTimeout(250);
-  await page.locator('.sheet .pick-row', { hasText: 'Arroz con pollo' }).click();
-  await page.waitForTimeout(300);
-  await page.locator('.sheet').last().getByRole('switch', { name: /Arroz/ }).click();
-  await closeTopSheet(page);
-  assert.equal(await page.locator('.meal-card').nth(1).locator('.row-cart').textContent(), '1');
-  await back(page);
-  await openSection(page, 'Shopping');
-  const arroz = page.locator('#p-shopping .swipe-row', { hasText: 'Arroz' });
-  assert.equal(await arroz.count(), 1);
-  assert.equal(await arroz.locator('.row-meta').textContent(), '×2');
-  assert.equal(await page.locator('#p-shopping .row-text', { hasText: 'Gambas' }).count(), 0);
-  await shot(page, '03b-shopping-from-meals');
-  await back(page);
-  // Removing the dinner meal takes its item off the list; reopening lunch shows the switch still on.
-  await openSection(page, 'Meals');
-  await page.locator('.day-chip').nth(2).click();
-  await swipeLeft(page, page.locator('.meal-card').nth(3).locator('.swipe-row').first());
-  await page.locator('.meal-card').nth(1).locator('.row-btn').click();
-  await page.waitForTimeout(250);
-  assert.equal(await page.locator('.sheet').last().getByRole('switch', { name: /Arroz/ }).getAttribute('aria-checked'), 'true');
-  await closeTopSheet(page);
-  await back(page);
-  await openSection(page, 'Shopping');
-  assert.equal(await arroz.count(), 1);
-  assert.equal(await arroz.locator('.row-meta').count(), 0);
-  // Bought it: swiping it away turns the switch off.
-  await swipeLeft(page, arroz);
-  await back(page);
-  await openSection(page, 'Meals');
-  await page.locator('.day-chip').nth(2).click();
-  await page.locator('.meal-card').nth(1).locator('.row-btn').click();
-  await page.waitForTimeout(250);
-  assert.equal(await page.locator('.sheet').last().getByRole('switch', { name: /Arroz/ }).getAttribute('aria-checked'), 'false');
-  await closeTopSheet(page);
-  await back(page);
-});
-
-await step('events tile dot: yellow 1–2 days ahead, red today, gone when deleted; past events purged', async () => {
-  const dot = page.locator('#events-dot');
-  const seed = async (events) => {
-    await page.evaluate((events) => {
-      const k = 'daybook:v1:local:data';
-      const d = JSON.parse(localStorage.getItem(k) || '{"version":1}');
-      d.events = events;
-      localStorage.setItem(k, JSON.stringify(d));
-    }, events);
-    await page.reload(); await page.waitForSelector('.tile');
-  };
-  const [past, today, d1, d2, d3] = await Promise.all([-1, 0, 1, 2, 3].map((n) => isoIn(page, n)));
-  await seed([{ id: 'e3', title: 'Far', date: d3, time: '', createdAt: 1, updatedAt: 1 }]);
-  assert.equal(await dot.isHidden(), true);
-  await seed([{ id: 'e2', title: 'Soon', date: d2, time: '', createdAt: 1, updatedAt: 1 }]);
-  assert.equal(await dot.getAttribute('class'), 'tile-dot tile-dot-yellow');
-  await seed([{ id: 'e1', title: 'Tomorrow', date: d1, time: '', createdAt: 1, updatedAt: 1 }]);
-  assert.equal(await dot.getAttribute('class'), 'tile-dot tile-dot-yellow');
-  await seed([
-    { id: 'p', title: 'Old', date: past, time: '', createdAt: 1, updatedAt: 1 },
-    { id: 'e1', title: 'Tomorrow', date: d1, time: '', createdAt: 2, updatedAt: 2 },
-    { id: 'e0', title: 'Today thing', date: today, time: '', createdAt: 3, updatedAt: 3 },
-  ]);
-  assert.equal(await dot.getAttribute('class'), 'tile-dot tile-dot-red');
-  await shot(page, '01b-home-red-dot');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('daybook:v1:local:data')).events);
-  assert.ok(stored.find((e) => e.id === 'p').deletedAt, 'past event deleted');
-  // Delete today's event by hand: red turns yellow; delete tomorrow's: dot goes.
-  await openSection(page, 'Events');
-  await page.getByRole('tab', { name: 'List' }).click();
-  assert.deepEqual(await page.locator('.event-list .row-text').allTextContents(), ['Today thing', 'Tomorrow']);
-  await swipeLeft(page, page.locator('.event-list .swipe-row').first());
-  await back(page);
-  assert.equal(await dot.getAttribute('class'), 'tile-dot tile-dot-yellow');
-  await openSection(page, 'Events');
-  await swipeLeft(page, page.locator('.event-list .swipe-row').first());
-  await back(page);
-  assert.equal(await dot.isHidden(), true);
-});
-
 await step('tasks: sorting, overdue colour, completion removes forever', async () => {
   await openSection(page, 'Tasks');
   const add = async (name, prio, due) => {
@@ -548,15 +329,6 @@ await step('tasks: sorting, overdue colour, completion removes forever', async (
 });
 
 await step('keyboard: a closing sheet never takes focus from the next one', async () => {
-  // Meals: picker → New recipe. The picker closes while the recipe form opens.
-  await openSection(page, 'Meals');
-  await page.getByRole('button', { name: 'Add to Lunch' }).click();
-  await page.waitForTimeout(260);
-  await page.getByRole('button', { name: 'New recipe' }).click();
-  await page.waitForTimeout(400);
-  assert.equal(await page.evaluate(() => document.activeElement.closest('.sheet') && document.activeElement.tagName), 'INPUT', 'recipe name keeps focus');
-  await closeTopSheet(page);
-  await back(page);
   // Tasks: add one, then tap + again straight away.
   await openSection(page, 'Tasks');
   await page.getByRole('button', { name: 'Add task' }).click();
@@ -589,39 +361,6 @@ await step('toast: shown again right after hiding stays visible', async () => {
   assert.equal(hidden, false);
 });
 
-await step('notes: autosave and restore', async () => {
-  await openSection(page, 'Notes');
-  const area = page.locator('.note-area');
-  assert.equal(await area.getAttribute('placeholder'), 'Write your ideas…');
-  await area.fill('Line one\nLine two');
-  await page.waitForTimeout(600);
-  await shot(page, '13-notes');
-  await page.reload(); await page.waitForSelector('.tile');
-  await openSection(page, 'Notes');
-  assert.equal(await page.locator('.note-area').inputValue(), 'Line one\nLine two');
-  await back(page);
-});
-
-await step('water: tile opens nothing, each tap fills one glass, 5 = full, long press takes one back', async () => {
-  const tile = page.locator('.tile-water');
-  assert.equal(await tile.getAttribute('data-level'), '0');
-  assert.equal(await tile.locator('.water-count').textContent(), '0/5');
-  for (let i = 1; i <= 6; i++) { await tile.click(); await page.waitForTimeout(80); }
-  assert.equal(await page.locator('.panel.open').count(), 0, 'no panel opened');
-  assert.equal(await tile.getAttribute('data-level'), 'full');
-  assert.equal(await tile.locator('.water-count').textContent(), '5/5');
-  await page.waitForTimeout(400);
-  await shot(page, '14-water-full');
-  const box = await tile.boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down(); await page.waitForTimeout(800); await page.mouse.up();
-  await page.waitForTimeout(100);
-  assert.equal(await tile.locator('.water-count').textContent(), '4/5');
-  await page.reload(); await page.waitForSelector('.tile');
-  assert.equal(await page.locator('.tile-water .water-count').textContent(), '4/5');
-  await shot(page, '15-water-4');
-});
-
 await step('account sheet (local profile) and export', async () => {
   await page.getByRole('button', { name: 'Account' }).click();
   await page.waitForTimeout(250);
@@ -639,7 +378,7 @@ await step('import backup merges without deleting', async () => {
   await page.waitForTimeout(250);
   await page.getByRole('button', { name: 'Import backup' }).click();
   await page.waitForTimeout(250);
-  const backup = { version: 1, shopping: [{ id: 'imp1', text: 'Imported', createdAt: 1, updatedAt: 1 }, { id: 'imp2', text: 'X', createdAt: 1, updatedAt: 2, deletedAt: 2 }] };
+  const backup = { version: 1, tasks: [{ id: 'imp1', name: 'Imported', priority: 1, due: '2030-01-01', createdAt: 1, updatedAt: 1 }, { id: 'imp2', name: 'X', priority: 1, due: '2030-01-01', createdAt: 1, updatedAt: 2, deletedAt: 2 }] };
   await page.locator('.sheet').last().locator('textarea').fill(JSON.stringify(backup));
   await page.locator('.sheet').last().getByRole('button', { name: 'Import' }).click();
   await page.waitForTimeout(250);
@@ -647,8 +386,9 @@ await step('import backup merges without deleting', async () => {
   await page.waitForTimeout(450);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(250);
-  await openSection(page, 'Shopping');
-  assert.deepEqual((await page.locator('#p-shopping .row-text').allTextContents()).sort(), ['Coffee', 'Imported']);
+  await openSection(page, 'Tasks');
+  const names = await page.locator('#p-tasks .row-text').allTextContents();
+  assert.ok(names.includes('Imported') && !names.includes('X'), names.join(','));
   await back(page);
 });
 
@@ -658,8 +398,8 @@ await step('offline load through the service worker', async () => {
   await ctx.setOffline(true);
   await page.reload();
   await page.waitForSelector('.tile', { timeout: 5000 });
-  await openSection(page, 'Shopping');
-  assert.ok((await page.locator('#p-shopping .row-text').count()) >= 1);
+  await openSection(page, 'Tasks');
+  assert.ok((await page.locator('#p-tasks .row-text').count()) >= 1);
   await ctx.setOffline(false);
 });
 await ctx.close();
@@ -679,14 +419,14 @@ await step('signed-in: remembered account opens instantly offline; namespaces ar
   await shot(p2, '15-signin');
   await p2.evaluate(() => {
     localStorage.setItem('daybook:v1:account', JSON.stringify({ sub: 'test-sub-1', email: 'test@example.com', name: 'Test User', picture: '' }));
-    localStorage.setItem('daybook:v1:test-sub-1:data', JSON.stringify({ version: 1, shopping: [{ id: 's1', text: 'Seeded', createdAt: 1, updatedAt: 1 }] }));
-    localStorage.setItem('daybook:v1:local:data', JSON.stringify({ version: 1, shopping: [{ id: 'l1', text: 'Local only', createdAt: 1, updatedAt: 1 }] }));
+    localStorage.setItem('daybook:v1:test-sub-1:data', JSON.stringify({ version: 1, tasks: [{ id: 's1', name: 'Seeded', priority: 1, due: '2030-01-01', createdAt: 1, updatedAt: 1 }] }));
+    localStorage.setItem('daybook:v1:local:data', JSON.stringify({ version: 1, tasks: [{ id: 'l1', name: 'Local only', priority: 1, due: '2030-01-01', createdAt: 1, updatedAt: 1 }] }));
   });
   await p2.reload();
   await p2.waitForSelector('.tile');
   assert.ok(await p2.locator('#signin').isHidden());
-  await openSection(p2, 'Shopping');
-  assert.deepEqual(await p2.locator('#p-shopping .row-text').allTextContents(), ['Seeded']);
+  await openSection(p2, 'Tasks');
+  assert.deepEqual(await p2.locator('#p-tasks .row-text').allTextContents(), ['Seeded']);
   await back(p2);
   await p2.getByRole('button', { name: 'Account' }).click();
   await p2.waitForTimeout(400);
@@ -697,38 +437,36 @@ await step('signed-in: remembered account opens instantly offline; namespaces ar
   await c2.close();
 });
 
-await step('habits, water and waste reset at local midnight', async () => {
+await step('habits reset at local midnight', async () => {
   const { ctx: c3, page: p3 } = await newPage();
   await c3.route('**/config.js', async (route) => {
     const body = (await readFile(join(ROOT, 'config.js'), 'utf8')).replace(/GOOGLE_CLIENT_ID = "[^"]*"/, 'GOOGLE_CLIENT_ID = ""');
     await route.fulfill({ body, contentType: 'text/javascript' });
   });
-  await p3.clock.install({ time: new Date(2026, 10, 22, 23, 58, 0) });
+  // Saturday 5 December 2026, just before midnight: the next day is a Sunday.
+  await p3.clock.install({ time: new Date(2026, 11, 5, 23, 58, 0) });
   await p3.goto(BASE); await p3.waitForSelector('.tile');
-  await openSection(p3, 'Habits');
-  await p3.locator('#p-habits .done-habits').click();
-  await p3.locator('#p-habits .done-habits').click();
-  await back(p3);
-  await p3.locator('.tile-water').click();
-  await openSection(p3, 'Waste/Boost');
-  await p3.getByRole('button', { name: 'Add wasted minutes' }).click();
-  await p3.waitForTimeout(260);
-  await p3.locator('.sheet').getByRole('button', { name: '+5 min' }).click();
-  await p3.waitForTimeout(260);
-  await back(p3);
-  assert.equal(await tileLevel(p3, 'habits'), '2');
-  assert.equal(await p3.locator('.tile-water .water-count').textContent(), '1/5');
-  assert.equal(await p3.locator('#waste-sub').textContent(), '5 min');
+  await tapTile(p3, 'exercise', 2);
+  await tapTile(p3, 'water');
+  await tapTile(p3, 'finished', 3);
+  assert.equal(await tileLevel(p3, 'exercise'), '2');
+  assert.equal(await count(p3, 'water'), '1/5');
+  assert.equal(await count(p3, 'finished'), '3');
+  assert.equal(await p3.locator('.home-day').textContent(), 'Saturday');
   await p3.clock.runFor(3 * 60_000);
-  assert.equal(await tileLevel(p3, 'habits'), '0');
-  assert.equal(await p3.locator('.tile-water .water-count').textContent(), '0/5');
-  assert.ok(await p3.locator('#waste-sub').isHidden());
-  await openSection(p3, 'Habits');
-  assert.ok(await p3.locator('#p-habits .done-habits').isEnabled());
-  assert.equal(await p3.locator('#p-habits .streak').textContent(), '1-day streak · keep it going today');
+  assert.equal(await p3.locator('.home-day').textContent(), 'Sunday');
+  assert.equal(await tileLevel(p3, 'exercise'), '0');
+  assert.equal(await count(p3, 'water'), '0/5');
+  assert.equal(await count(p3, 'finished'), '0');
+  await openSection(p3, 'Exercise');
+  assert.ok(await p3.locator('#p-exercise .done-btn').isEnabled());
+  assert.equal(await p3.locator('#p-exercise .streak').textContent(), '1-day streak · keep it going today');
   await back(p3);
-  await openSection(p3, 'Waste/Boost');
-  assert.equal(await p3.locator('.sleep-btn, .sleep-info').count(), 0, 'no sleep button');
+  // Skip Sunday entirely: on Monday the streak is still alive.
+  await p3.clock.runFor(24 * 60 * 60_000);
+  await openSection(p3, 'Exercise');
+  assert.equal(await p3.locator('#p-exercise .streak').textContent(), '1-day streak · keep it going today');
+  await back(p3);
   await c3.close();
 });
 

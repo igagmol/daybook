@@ -1,5 +1,5 @@
 // Pure list logic used by the sections. Unit tested.
-import { addDays } from './dates.js';
+import { addDays, parseDate } from './dates.js';
 
 /** Priority ascending (1 first), then due date ascending, then creation time. */
 export function sortTasks(tasks) {
@@ -200,34 +200,92 @@ export function checkinCounts(checkins, kind) {
   return map;
 }
 
+/** True on Sundays: a Sunday never breaks a streak (it counts only when something was done). */
+export const isSunday = (date) => parseDate(date).getDay() === 0;
+
 /**
- * Consecutive days with at least one completion, ending today.
+ * Consecutive days that reached the goal, ending today.
  * If today is not done yet, the streak still counts up to yesterday (it is not broken until the day ends).
+ * Sundays are forgiven: a Sunday without the goal is skipped (it neither breaks nor adds to the streak);
+ * a Sunday with the goal counts like any other day.
  */
-export function currentStreak(counts, today) {
-  let day = counts.get(today) ? today : addDays(today, -1);
+export function currentStreak(counts, today, goal = 1) {
+  const ok = (d) => (Number(counts.get(d)) || 0) >= goal;
+  let day = ok(today) ? today : addDays(today, -1);
   let n = 0;
-  while (counts.get(day)) { n++; day = addDays(day, -1); }
+  for (;;) {
+    if (ok(day)) n++;
+    else if (!isSunday(day)) break;
+    day = addDays(day, -1);
+  }
   return n;
 }
 
-/* ---------- Habits: one Done button, up to 3 presses a day ---------- */
-
-/** Presses allowed per day in the Habits section. */
-export const HABIT_MAX = 3;
+/* ---------- The four daily habits: Water, Meditation, Exercise, Finished ---------- */
 
 /**
- * Presses per day for the Habits section: Map date -> 1..3 (days with no press are left out).
- * Only check-ins of kind "habits" count; old items of other kinds (e.g. the removed "language") are ignored.
+ * kind: check-in kind (id "<kind>:<date>").
+ * max: presses allowed per day (Infinity = no limit).
+ * goal: count that makes the day "done" for the calendar tick and the streak.
  */
-export function habitDays(checkins) {
+export const HABITS = {
+  water: { kind: 'water', title: 'Water', max: 5, goal: 5 },
+  meditation: { kind: 'meditation', title: 'Meditation', max: 3, goal: 1 },
+  exercise: { kind: 'exercise', title: 'Exercise', max: 3, goal: 1 },
+  finished: { kind: 'finished', title: 'Finished', max: Infinity, goal: 1 },
+};
+
+/** Exercise and Meditation: presses allowed per day. */
+export const HABIT_MAX = 3;
+
+/** Map date -> count (1..max) for one habit kind. Days with no press are left out. */
+export function habitDays(checkins, kind = 'exercise', max = HABITS[kind]?.max ?? HABIT_MAX) {
   const map = new Map();
   for (const c of checkins) {
-    if (c.kind !== 'habits') continue;
-    const n = Math.min(Math.max(Number(c.count) || 0, 0), HABIT_MAX);
+    if (c.kind !== kind) continue;
+    const n = Math.min(Math.max(Math.floor(Number(c.count) || 0), 0), max);
     if (n) map.set(c.date, n);
   }
   return map;
+}
+
+/**
+ * Colour level 0..3 of a habit for one day's count: 0 grey, then three greens.
+ * Exercise/Meditation: one level per press. Finished: 1-2, 3-4, 5+. Water: 1-2, 3-4, full (5).
+ */
+export function habitLevel(kind, n) {
+  if (!n) return 0;
+  if (kind === 'finished' || kind === 'water') return n >= 5 ? 3 : n >= 3 ? 2 : 1;
+  return Math.min(n, 3);
+}
+
+/**
+ * One-time migration (v2.0.0): the section "Habits" is now "Exercise".
+ * Each live check-in of kind "habits" becomes "exercise:<date>" (same count) and the old item is tombstoned.
+ * Deterministic ids, so two devices that migrate the same data end up with the same items.
+ * Mutates `data.checkins`. Returns true when something changed.
+ */
+export function migrateHabitsToExercise(data, stamp = Date.now) {
+  let changed = false;
+  const byId = new Map(data.checkins.map((c) => [c.id, c]));
+  for (const c of data.checkins.slice()) {
+    if (c.kind !== 'habits' || c.deletedAt) continue;
+    const id = checkinId('exercise', c.date);
+    const existing = byId.get(id);
+    const t = stamp();
+    if (!existing) {
+      const item = { id, kind: 'exercise', date: c.date, count: c.count, createdAt: c.createdAt || t, updatedAt: t };
+      data.checkins.push(item);
+      byId.set(id, item);
+    } else if (existing.deletedAt || (Number(existing.count) || 0) < (Number(c.count) || 0)) {
+      delete existing.deletedAt;
+      Object.assign(existing, { kind: 'exercise', date: c.date, count: c.count, updatedAt: t });
+    }
+    c.deletedAt = t;
+    c.updatedAt = t;
+    changed = true;
+  }
+  return changed;
 }
 
 /* ---------- Waste/Boost (time lost / time of deep focus) ---------- */

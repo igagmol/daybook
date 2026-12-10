@@ -19,14 +19,9 @@ export function el(tag, props = {}, children = []) {
 
 // Static, trusted SVG markup only (never user data).
 const PATHS = {
-  cart: '<path d="M3 4h2.2l2.3 10.4a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.2L21 8H6.3"/><circle cx="10" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/>',
-  tomato: '<circle cx="12" cy="14" r="7.5"/><path d="M8.6 7.6c1.2-.2 2.4.3 3.4 1.2 1-.9 2.2-1.4 3.4-1.2M12 8.8V4.5M12 4.5c.8-.6 1.8-.8 2.6-.6"/>',
-  dollar: '<path d="M12 3v18M16.5 7.2c-.7-1.3-2.4-2.2-4.5-2.2-2.6 0-4.5 1.4-4.5 3.4 0 4.6 9.3 2.6 9.3 7.3 0 2-2 3.3-4.8 3.3-2.3 0-4.1-1-4.8-2.5"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   check: '<path d="M4.5 12.5l4.8 4.8L19.5 7"/>',
   pencil: '<path d="M15.2 4.8l4 4L8.6 19.4 4 20l.6-4.6z"/><path d="M13 7l4 4"/>',
-  talk: '<circle cx="9.5" cy="12" r="7.5"/><path d="M7 9.8h.01M12 9.8h.01M7.3 14h4.4a2.2 2.2 0 0 1-4.4 0zM19.4 9.2c1 1.8 1 3.8 0 5.6M21.9 7.2c1.8 3 1.8 6.6 0 9.6"/>',
-  smile: '<circle cx="12" cy="12" r="8.5"/><path d="M9 10h.01M15 10h.01M8.4 14c.9 1.5 2.1 2.2 3.6 2.2s2.7-.7 3.6-2.2"/>',
   flame: '<path d="M12 3.5c.6 3 4.8 4.9 4.8 9.7a4.8 4.8 0 0 1-9.6 0c0-2 .9-3.4 2-4.4.2 1.4.9 2.4 2 2.8-.1-3 .2-5.6.8-8.1z"/>',
   user: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.6 4.1-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
@@ -35,9 +30,13 @@ const PATHS = {
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   list: '<path d="M4.5 6.5l1.3 1.3 2.4-2.6M11 6.5h8.5M5.5 12h1M11 12h8.5M5.5 17.5h1M11 17.5h8.5"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7"/>',
-  rocket: '<path d="M12 2.8c-2.3 1.9-3.5 4.4-3.5 7.2v4.8h7V10c0-2.8-1.2-5.3-3.5-7.2z"/><circle cx="12" cy="9" r="1.4"/><path d="M8.5 11.8L6.3 14v3.3l2.2-1.6M15.5 11.8l2.2 2.2v3.3l-2.2-1.6M10.4 17.6c0 1.4.6 2.6 1.6 3.6 1-1 1.6-2.2 1.6-3.6"/>',
-  // Waste/Boost tile: a bin with a rocket flying out of it.
-  trashRocket: '<path d="M12 1c-1.5 1.2-2.3 2.9-2.3 4.8v3.4h4.6V5.8c0-1.9-.8-3.6-2.3-4.8zM9.7 6.4L8.2 7.9v1.6l1.5-.6M14.3 6.4l1.5 1.5v1.6l-1.5-.6M12 11.1v.6M4.8 13.5h14.4M6.5 13.5l.9 7.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3l.9-7.2M10.2 16.3v3M13.8 16.3v3"/>',
+  // Meditation: a seated figure.
+  lotus: '<circle cx="12" cy="5.2" r="2"/><path d="M12 8.6v5.2M7 11.4c1.6 1.4 3.2 2.1 5 2.1s3.4-.7 5-2.1M4.5 18.2c2.4-1.9 4.8-2.6 7.5-2.6s5.1.7 7.5 2.6M8 19.8h8"/>',
+  // Exercise: a dumbbell.
+  dumbbell: '<path d="M6.5 7v10M17.5 7v10M3.8 9.5v5M20.2 9.5v5M6.5 12h11"/>',
+  // Finished: a flag on a pole.
+  flag: '<path d="M5.5 21V4M5.5 4.5h11.3l-2.3 3.7 2.3 3.7H5.5"/>',
+  arrow: '<path d="M8 16l8-8M9.5 8H16v6.5"/>',
 };
 
 export function icon(name, size = 24) {
