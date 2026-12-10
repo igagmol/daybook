@@ -26,6 +26,8 @@ const sections = [
   createHabit(ctx, 'meditation', 'lotus'),
   createHabit(ctx, 'exercise', 'dumbbell'),
   createHabit(ctx, 'finished', 'flag'),
+  createHabit(ctx, 'french', 'bubble'),
+  createHabit(ctx, 'god', 'cross'),
 ];
 const home = createHome({
   today: ctx.today,
@@ -87,7 +89,10 @@ function closePanel() {
 }
 
 function renderAll() {
-  for (const s of sections) s.render();
+  for (const s of sections) {
+    s.render();
+    if (s.getTitle) panels.get(s.id)?.querySelector('.panel-title')?.replaceChildren(s.getTitle());
+  }
   home.render();
 }
 

@@ -84,16 +84,18 @@ await step('home: date, Events and Tasks cards (full width), four habit tiles, n
   await shot(page, '01-home');
   const vp = page.viewportSize();
   const boxes = await page.locator('.tile').evaluateAll((els) => els.map((e) => ({ id: e.dataset.id, ...e.getBoundingClientRect().toJSON() })));
-  assert.deepEqual(boxes.map((b) => b.id), ['events', 'tasks', 'water', 'meditation', 'exercise', 'finished']);
-  const [ev, ta, wa, me, ex, fi] = boxes;
+  assert.deepEqual(boxes.map((b) => b.id), ['events', 'tasks', 'french', 'god', 'water', 'meditation', 'exercise', 'finished']);
+  const [ev, ta, fr, go, wa, me, ex, fi] = boxes;
   assert.ok(Math.abs(ev.width - ta.width) < 1 && ev.width > 2 * wa.width, 'Events and Tasks take two squares');
-  assert.ok(ev.bottom <= ta.top && ta.bottom <= wa.top, 'Events, then Tasks, then habits');
+  assert.ok(ev.height < ta.height, 'Events is smaller than Tasks');
+  assert.ok(Math.abs(fr.top - go.top) < 1 && fr.height < wa.height / 1.5, 'French and God: thin bars side by side');
+  assert.ok(ev.bottom <= ta.top && ta.bottom <= fr.top && fr.bottom <= wa.top, 'Events, Tasks, reminders, then habits');
   assert.ok(Math.abs(wa.top - me.top) < 1 && Math.abs(ex.top - fi.top) < 1 && ex.top > wa.top, '2 x 2 habits');
   const bottom = Math.max(...boxes.map((t) => t.bottom));
   assert.ok(bottom <= vp.height, `tiles bottom ${bottom} of ${vp.height}`);
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(sw <= vp.width, 'no horizontal overflow');
-  assert.deepEqual(await page.locator('.tile-label').allTextContents(), ['Events', 'Tasks', 'Water', 'Meditation', 'Exercise', 'Finished']);
+  assert.deepEqual(await page.locator('.tile-label').allTextContents(), ['Events', 'Tasks', 'French', 'God', 'Water', 'Meditation', 'Exercise', 'Finished']);
   assert.equal(await page.locator('.home-date').count(), 1);
   for (const gone of ['Shopping', 'Meals', 'Notes', 'Waste/Boost', 'Habits']) {
     assert.equal(await page.getByRole('button', { name: `Open ${gone}`, exact: true }).count(), 0, `${gone} removed`);
@@ -173,6 +175,39 @@ await step('finished: tap as many times as wanted, count per day in the calendar
   await shot(page, '04-finished');
   await back(page);
   assert.equal(await count(page, 'finished'), '8');
+});
+
+await step('French and God: tap to count, brighter each time, calendar count, editable name and phrase', async () => {
+  assert.equal(await count(page, 'french'), '0');
+  assert.equal(await page.locator('.tile-god .remind-sub').textContent(), 'Live giving thanks to God');
+  await tapTile(page, 'french', 3);
+  await tapTile(page, 'god', 6);
+  assert.equal(await count(page, 'french'), '3');
+  assert.equal(await count(page, 'god'), '6');
+  const bg = (id) => page.locator(`.tile-${id}`).evaluate((e) => e.style.background);
+  const g6 = await bg('god');
+  await tapTile(page, 'god');
+  assert.notEqual(await bg('god'), g6, 'one more tap, brighter');
+  await shot(page, '07-reminders');
+  await openSection(page, 'God');
+  const p = page.locator('#p-god');
+  assert.equal(await p.locator('.daily-day.today .mark-big').textContent(), '7');
+  assert.equal(await p.locator('.remind-note').textContent(), 'Live giving thanks to God');
+  await p.getByRole('button', { name: 'Edit' }).click();
+  await page.waitForTimeout(300);
+  const f = page.locator('.sheet').last();
+  await f.locator('input').nth(0).fill('Gratitude');
+  await f.locator('input').nth(1).fill('Thank God for today');
+  await f.getByRole('button', { name: 'Save' }).click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#p-god .panel-title').textContent(), 'Gratitude');
+  assert.equal(await p.locator('.remind-note').textContent(), 'Thank God for today');
+  await back(page);
+  assert.equal(await page.locator('.tile-god .tile-label').textContent(), 'Gratitude');
+  await page.reload(); await page.waitForSelector('.tile');
+  assert.equal(await page.locator('.tile-god .remind-sub').textContent(), 'Thank God for today');
+  await longPress(page, page.locator('.tile-french .habit-main'));
+  assert.equal(await count(page, 'french'), '2');
 });
 
 await step('water: tap fills one glass, 5 = full, long press takes one back, arrow opens the section', async () => {

@@ -1,7 +1,8 @@
 // Pure merge logic for sync. No DOM, no storage: safe to unit test with node --test.
 
 export const SCHEMA_VERSION = 1;
-export const COLLECTIONS = ['shopping', 'recipes', 'ingredients', 'meals', 'money', 'events', 'tasks', 'checkins', 'waste', 'boost'];
+export const COLLECTIONS = ['shopping', 'recipes', 'ingredients', 'meals', 'money', 'events', 'tasks', 'checkins', 'waste', 'boost', 'settings'];
+// settings: small synced items with fixed ids, e.g. { id: 'label:french', label, note } (v2.2.0).
 // Removed collections (e.g. "sleep", dropped in v1.8.0) are simply not listed: normalize() ignores them.
 // shopping, recipes, ingredients, meals, money, waste, boost and the note have no screen since v2.0.0,
 // but stay listed so their data keeps syncing untouched (to be moved to a separate app).

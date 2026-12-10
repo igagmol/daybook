@@ -4,7 +4,7 @@
 // calendar, a big "+" button and Undo. "Today" is the device's local date.
 // Sundays never break a streak (see currentStreak in logic.js).
 import * as store from '../store.js';
-import { el, icon } from '../ui.js';
+import { el, icon, openSheet, field } from '../ui.js';
 import { monthGrid, monthTitle, WEEKDAY_HEADERS, parseDate, dayNumber, formatLong, addDays, weekdayShort } from '../dates.js';
 import { checkinId, currentStreak, habitDays, habitLevel, habitPaint, HABITS } from '../logic.js';
 
@@ -41,6 +41,13 @@ export function countText(id, n) {
   return h.max === Infinity ? String(n) : `${n}/${h.max}`;
 }
 
+/** Editable name and phrase of a reminder (French, God), synced in "settings". Defaults from HABITS. */
+export function habitLabel(id) {
+  const h = HABITS[id];
+  const s = h.reminder ? store.find('settings', `label:${id}`) : null;
+  return { label: (s?.label || '').trim() || h.title, note: s ? (s.note || '').trim() : (h.note || '') };
+}
+
 const BUTTON_TEXT = { water: 'Glass', meditation: 'Done', exercise: 'Done', finished: 'Finished one' };
 const STREAK_WORD = { water: 'day', meditation: 'day', exercise: 'day', finished: 'day' };
 
@@ -62,7 +69,28 @@ export function createHabit(ctx, id, iconName) {
   const info = el('div', { class: 'daily-info' }, [streakEl]);
   const action = el('div', { class: 'daily-action' }, [doneBtn, el('div', { class: 'daily-row' }, [undoBtn])]);
 
-  const said = (n) => (h.max === Infinity ? `${n} finished` : `${n} of ${h.max}`);
+  const said = (n) => (h.reminder ? `${n} ${n === 1 ? 'time' : 'times'}` : h.max === Infinity ? `${n} finished` : `${n} of ${h.max}`);
+  const noteEl = h.reminder ? el('p', { class: 'remind-note' }) : null;
+  const editBtn = h.reminder ? el('button', { type: 'button', class: 'undo-btn edit-btn', text: 'Edit', onclick: openEdit }) : null;
+  if (h.reminder) info.prepend(noteEl);
+  if (h.reminder) info.append(editBtn);
+
+  function openEdit() {
+    const cur = habitLabel(id);
+    const name = el('input', { type: 'text', class: 'input', autocomplete: 'off', maxlength: '30', value: cur.label });
+    const note = el('input', { type: 'text', class: 'input', autocomplete: 'off', maxlength: '120', value: cur.note });
+    const form = el('form', { class: 'sheet-form', novalidate: true }, [
+      field('Name', name),
+      field('Reminder', note, 'A short phrase you want to keep in mind.'),
+      el('button', { class: 'btn btn-primary btn-block', type: 'submit', text: 'Save' }),
+    ]);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      store.upsert('settings', `label:${id}`, { label: name.value.trim() || h.title, note: note.value.trim() });
+      sheet.close();
+    });
+    const sheet = openSheet({ title: 'Edit reminder', content: form, focus: name });
+  }
 
   /** Calendar mark: a tick with the count (Exercise, Meditation) or the number itself (Water, Finished). */
   function mark(n) {
@@ -132,9 +160,16 @@ export function createHabit(ctx, id, iconName) {
       ]),
     );
 
+    if (h.reminder) {
+      const { label, note } = habitLabel(id);
+      title = label;
+      noteEl.textContent = note;
+      noteEl.hidden = !note;
+    }
+
     const n = days.get(today) || 0;
     const streak = currentStreak(days, today, h.goal);
-    const word = STREAK_WORD[id];
+    const word = STREAK_WORD[id] || 'day';
     let text;
     if (!streak) text = 'Start your streak today';
     else if (n >= h.goal) text = `${streak}-${word} streak`;
@@ -149,21 +184,24 @@ export function createHabit(ctx, id, iconName) {
     doneBtn.style.color = p ? p.fg : '';
     doneBtn.style.boxShadow = p ? p.glow : '';
     doneBtn.disabled = full;
-    doneBtn.setAttribute('aria-label', `${BUTTON_TEXT[id]}, ${said(n)} today`);
+    doneBtn.setAttribute('aria-label', `${BUTTON_TEXT[id] || title}, ${said(n)} today`);
     doneBtn.replaceChildren(...[
       el('span', { class: 'done-icon' }, [icon(full ? 'check' : iconName, 44)]),
       el('span', { class: 'done-text', text: h.max === Infinity ? '+1' : BUTTON_TEXT[id] }),
       h.max === Infinity
-        ? el('span', { class: 'done-sub', text: `${n} finished today` })
+        ? el('span', { class: 'done-sub', text: `${said(n)} today` })
         : el('span', { class: 'done-pips', 'aria-hidden': 'true' },
           Array.from({ length: h.max }, (_, j) => el('span', { class: `pip${j < n ? ' on' : ''}` }))),
     ]);
     undoBtn.hidden = !n;
   }
 
+  let title = h.title;
+
   return {
     id,
     title: h.title,
+    getTitle: () => title,
     className: `panel-daily panel-${id}`,
     body: [info, weekEl, monthEl, action],
     render,
