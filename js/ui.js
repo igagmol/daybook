@@ -23,6 +23,7 @@ const PATHS = {
   check: '<path d="M4.5 12.5l4.8 4.8L19.5 7"/>',
   pencil: '<path d="M15.2 4.8l4 4L8.6 19.4 4 20l.6-4.6z"/><path d="M13 7l4 4"/>',
   flame: '<path d="M12 3.5c.6 3 4.8 4.9 4.8 9.7a4.8 4.8 0 0 1-9.6 0c0-2 .9-3.4 2-4.4.2 1.4.9 2.4 2 2.8-.1-3 .2-5.6.8-8.1z"/>',
+  alert: '<path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/>',
   user: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.6 4.1-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   next: '<path d="M9 5l7 7-7 7"/>',

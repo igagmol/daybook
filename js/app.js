@@ -35,6 +35,7 @@ const home = createHome({
   openAccount: () => openAccount(),
   addEvent: () => eventsSec.openAdd(),
   addTask: () => tasksSec.openAdd(),
+  reconnect: () => (sync.getState().status === 'paused' ? reconnect() : sync.syncNow()),
 });
 const panels = new Map();
 let openPanelId = null;
@@ -131,7 +132,7 @@ function buildSignIn() {
   });
   const logo = el('div', { class: 'signin-logo', 'aria-hidden': 'true' }, [icon('list', 40)]);
   return el('main', { class: 'signin', id: 'signin', hidden: true }, [
-    el('div', { class: 'signin-inner' }, [logo, el('h1', { class: 'signin-title', text: 'Daybook' }), btn, err]),
+    el('div', { class: 'signin-inner' }, [logo, el('h1', { class: 'signin-title', text: 'DailyUP' }), btn, err]),
   ]);
 }
 
@@ -191,6 +192,21 @@ async function signOut(sheet) {
   store.open('signed-out'); // empty, never persisted: nothing is written unless edited
   showSignIn(true);
 }
+
+/* ---------- Sync warning on home ---------- */
+
+/** Big warning while changes exist only on this phone (iOS often pauses sync: Google tokens last 1 h). */
+function updateSyncWarning() {
+  const st = sync.getState();
+  const signedIn = auth.authEnabled() && auth.getAccount();
+  const stuck = st.status === 'paused' || st.status === 'error';
+  if (!signedIn || !stuck || !sync.hasUnsynced()) { home.setSyncWarning(''); return; }
+  home.setSyncWarning(st.status === 'paused'
+    ? 'Not saved to Google Drive. Tap to reconnect.'
+    : 'Couldn’t save to Google Drive. Tap to retry.');
+}
+sync.onStatus(updateSyncWarning);
+store.onChange(() => updateSyncWarning());
 
 /* ---------- Account sheet ---------- */
 

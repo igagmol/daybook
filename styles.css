@@ -123,6 +123,9 @@ ul { margin: 0; padding: 0; list-style: none; }
   background: var(--bg-grad);
 }
 
+.sync-banner { flex: none; display: flex; align-items: center; gap: 10px; width: 100%; margin: 8px 0 0; padding: 12px 14px; border: 0; border-radius: 14px; background: #E3123B; color: #fff; font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.sync-banner[hidden] { display: none; }
+.sync-banner svg { flex: none; }
 .home-head { flex: none; display: flex; align-items: flex-end; justify-content: space-between; padding: 2px 4px 0 6px; }
 .home-day {
   font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;

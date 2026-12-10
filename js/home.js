@@ -82,6 +82,16 @@ export function createHome(opts) {
     el('button', { type: 'button', class: 'icon-btn account-btn', 'aria-label': 'Account', onclick: opts.openAccount }, [icon('user', 22)]),
   ]);
 
+  /* ----- Sync warning (shown while changes are only on this phone) ----- */
+  const syncText = el('span', { class: 'sync-banner-text' });
+  const syncBanner = el('button', { type: 'button', class: 'sync-banner', hidden: true, onclick: () => opts.reconnect?.() }, [
+    icon('alert', 18), syncText,
+  ]);
+  function setSyncWarning(text) {
+    syncBanner.hidden = !text;
+    syncText.textContent = text || '';
+  }
+
   /* ----- Wide cards ----- */
   function card(id, title, ic, addLabel, onAdd) {
     const list = el('ul', { class: 'card-list' });
@@ -243,7 +253,7 @@ export function createHome(opts) {
   const habitTiles = HABIT_TILES.map(([id, ic]) => habitTile(id, ic));
 
   const grid = el('nav', { class: 'tiles', 'aria-label': 'Sections' }, [events.node, tasks.node, ...remindTiles, ...habitTiles]);
-  const node = el('main', { class: 'home', id: 'home' }, [header, grid]);
+  const node = el('main', { class: 'home', id: 'home' }, [header, syncBanner, grid]);
 
   function render() {
     const d = parseDate(today());
@@ -257,5 +267,5 @@ export function createHome(opts) {
   /** Element to focus when a section closes. */
   const focusTarget = (id) => node.querySelector(`.tile-${id} .card-open, .tile-${id} .habit-open`);
 
-  return { node, render, focusTarget };
+  return { node, render, focusTarget, setSyncWarning };
 }
