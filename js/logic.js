@@ -229,7 +229,7 @@ export function currentStreak(counts, today, goal = 1) {
  * goal: count that makes the day "done" for the calendar tick and the streak.
  */
 export const HABITS = {
-  water: { kind: 'water', title: 'Water', max: 5, goal: 5 },
+  water: { kind: 'water', title: 'Water', max: 5, goal: 1 },
   meditation: { kind: 'meditation', title: 'Meditation', max: 3, goal: 1 },
   exercise: { kind: 'exercise', title: 'Exercise', max: 3, goal: 1 },
   finished: { kind: 'finished', title: 'Finished', max: Infinity, goal: 1 },
@@ -257,6 +257,35 @@ export function habitLevel(kind, n) {
   if (!n) return 0;
   if (kind === 'finished' || kind === 'water') return n >= 5 ? 3 : n >= 3 ? 2 : 1;
   return Math.min(n, 3);
+}
+
+/**
+ * Colours of a habit for one day's count. Each press makes the colour stronger, so every tap is visible:
+ * Exercise green, Meditation orange, Water blue (5 steps), Finished violet that keeps glowing more up to 10.
+ * Returns null for 0 (the grey "not done" look). { bg, fg, glow } are CSS colour strings.
+ */
+const PAINT = {
+  exercise: { h: 142, s: [62, 78], l: [86, 46], steps: 3 },
+  meditation: { h: 28, s: [90, 100], l: [86, 54], steps: 3 },
+  water: { h: 203, s: [80, 92], l: [88, 50], steps: 5 },
+  finished: { h: 268, s: [60, 92], l: [90, 56], steps: 10 },
+};
+
+export function habitPaint(kind, n) {
+  const p = PAINT[kind];
+  if (!p || !n) return null;
+  const t = Math.min(n, p.steps) / p.steps;
+  const mix = ([a, b]) => Math.round(a + (b - a) * t);
+  const s = mix(p.s);
+  const l = mix(p.l);
+  const top = Math.min(l + 10, 96);
+  return {
+    t,
+    bg: `linear-gradient(155deg, hsl(${p.h} ${s}% ${top}%), hsl(${p.h} ${s}% ${l}%))`,
+    solid: `hsl(${p.h} ${s}% ${l}%)`,
+    fg: l < 64 ? '#FFFFFF' : `hsl(${p.h} 60% 22%)`,
+    glow: `0 ${Math.round(4 + 6 * t)}px ${Math.round(10 + 22 * t)}px hsl(${p.h} ${s}% ${l}% / ${(0.15 + 0.45 * t).toFixed(2)})`,
+  };
 }
 
 /**

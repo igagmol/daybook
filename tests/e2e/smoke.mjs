@@ -184,7 +184,9 @@ await step('water: tap fills one glass, 5 = full, long press takes one back, arr
   assert.equal(await count(page, 'water'), '4/5');
   await openSection(page, 'Water');
   assert.equal(await page.locator('#p-water .week-day.today .week-num').textContent(), '4');
-  assert.equal(await page.locator('#p-water .streak').textContent(), 'Start your streak today');
+  assert.equal(await page.locator('#p-water .streak').textContent(), '1-day streak');
+  assert.equal(await page.locator('#p-water .daily-day.today .mark-big').textContent(), '4');
+  await shot(page, '06-water');
   await back(page);
 });
 
@@ -235,13 +237,22 @@ await step('tasks card: the 3 most important on the home screen, tick them off t
   });
   await page.reload(); await page.waitForSelector('.tile');
   const card = page.locator('.tile-tasks');
-  assert.deepEqual(await card.locator('.row-title').allTextContents(), ['Top', 'Second', 'Third']);
+  assert.deepEqual(await card.locator('.row-title').allTextContents(), ['Top', 'Second', 'Third', 'Low']);
   assert.equal(await card.locator('.row-due.overdue').count(), 1);
-  assert.equal(await card.locator('.card-more').textContent(), '+1 more');
+  assert.equal(await card.locator('.card-more').count(), 0);
   await shot(page, '05-home-cards');
   await card.getByRole('button', { name: 'Complete Top' }).click();
   await page.waitForTimeout(500);
   assert.deepEqual(await card.locator('.row-title').allTextContents(), ['Second', 'Third', 'Low']);
+  await page.evaluate(() => {
+    const k = 'daybook:v1:local:data';
+    const d = JSON.parse(localStorage.getItem(k));
+    for (let i = 0; i < 3; i++) d.tasks.push({ id: `x${i}`, name: `Extra ${i}`, priority: 4, due: '2030-01-01', createdAt: 10 + i, updatedAt: 10 + i });
+    localStorage.setItem(k, JSON.stringify(d));
+  });
+  await page.reload(); await page.waitForSelector('.tile');
+  assert.equal(await card.locator('.row-title').count(), 4);
+  assert.equal(await card.locator('.card-more').textContent(), '+2 more');
   const tomb = await page.evaluate(() => JSON.parse(localStorage.getItem('daybook:v1:local:data')).tasks.find((t) => t.id === 't1').deletedAt);
   assert.ok(tomb, 'completed task is gone for good');
   await card.getByRole('button', { name: 'Add task' }).click();
@@ -253,7 +264,7 @@ await step('tasks card: the 3 most important on the home screen, tick them off t
   await page.waitForTimeout(300);
   assert.equal(await card.locator('.row-title').first().textContent(), 'Urgent');
   await openSection(page, 'Tasks');
-  assert.equal(await page.locator('#p-tasks .row-text').count(), 4);
+  assert.equal(await page.locator('#p-tasks .row-text').count(), 7);
   await back(page);
   await page.evaluate(() => {
     const k = 'daybook:v1:local:data';
