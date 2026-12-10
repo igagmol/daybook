@@ -189,6 +189,18 @@ await step('French and God: tap to count, brighter each time, calendar count, ed
   await tapTile(page, 'god');
   assert.notEqual(await bg('god'), g6, 'one more tap, brighter');
   await shot(page, '07-reminders');
+  // A finger tap near the right end of the bar opens the section (not just the exact arrow centre).
+  const gb = await page.locator('.tile-god').boundingBox();
+  await page.touchscreen.tap(gb.x + gb.width - 12, gb.y + gb.height - 6);
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#p-god.open').count(), 1, 'God opens from the bar end');
+  await back(page);
+  const fb = await page.locator('.tile-french').boundingBox();
+  await page.touchscreen.tap(fb.x + fb.width - 26, fb.y + 4);
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#p-french.open').count(), 1, 'French opens from the bar end');
+  await back(page);
+  assert.equal(await count(page, 'god'), '7', 'opening adds nothing');
   await openSection(page, 'God');
   const p = page.locator('#p-god');
   assert.equal(await p.locator('.daily-day.today .mark-big').textContent(), '7');
