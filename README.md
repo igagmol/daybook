@@ -1,6 +1,6 @@
 # Daybook
 
-Daybook es una app personal para el iPhone: lista de la compra, comidas de la semana, dinero (quién debe a quién), eventos, tareas y una nota. Funciona sin conexión y, cuando inicias sesión con Google, guarda una copia de tus datos en tu propio Google Drive.
+Daybook es una app personal para el iPhone: eventos, tareas y cuatro hábitos diarios (agua, meditación, ejercicio y cosas terminadas). Funciona sin conexión y, cuando inicias sesión con Google, guarda una copia de tus datos en tu propio Google Drive.
 
 **Dirección de la app:** https://igagmol.github.io/daybook/
 
@@ -114,7 +114,23 @@ Si prefieres dejarla en Prueba: en esa misma página, en **Usuarios de prueba**,
 - **Copia de seguridad manual:** icono de persona → **Export backup** (copia todo al portapapeles; guárdalo en Notas, por ejemplo). Para recuperarla: **Import backup**, pega el texto y confirma. Importar nunca borra nada, solo añade.
 - **Sign out** no borra nada: los datos se quedan en el teléfono y vuelven al entrar de nuevo con la misma cuenta.
 
-## 6. Recetas, compra automática y aviso de eventos
+## 6. La pantalla de inicio (versión 2.0.0)
+
+Arriba la fecha de hoy y el botón de cuenta. Debajo, 6 secciones:
+
+- **Events** (ancho completo): muestra los eventos de **hoy**. La **×** de cada uno lo borra ahí mismo. Si hoy no hay nada, enseña el siguiente evento (y un punto amarillo si es mañana o pasado). El **+** añade un evento; tocando el título entras a la sección completa (calendario, lista, otros días).
+- **Tasks** (ancho completo): las **3 tareas más importantes** (por prioridad y luego fecha). El círculo las tacha y desaparecen. El **+** añade una; tocando el título ves todas.
+- **Cuatro hábitos** (2 × 2): **Water**, **Meditation**, **Exercise** y **Finished**.
+  - **Toca el cuadro** para sumar uno. **Mantén pulsado** para quitar uno (por si tocaste sin querer). La **flecha** de la esquina abre la sección.
+  - **Exercise** (antes "Habits") y **Meditation**: hasta 3 al día; el cuadro pasa de gris a tres tonos de verde.
+  - **Water**: 5 vasos llenan la botella.
+  - **Finished**: cuenta los trabajos que terminas, sin límite. Sirve para ver si vas acabando más cosas.
+  - Dentro de cada una: la **racha**, los **últimos 7 días**, el **calendario** del mes con el número de cada día, el botón grande para sumar y **Undo**.
+  - **Racha**: días seguidos cumpliendo (Water cuenta solo con la botella llena). **Los domingos no rompen la racha**: si un domingo no haces nada se salta; si lo haces, cuenta.
+- Los datos de "Habits" pasan solos a "Exercise" la primera vez que abres la versión 2.0.0 (en todos tus dispositivos).
+- **Quitado de esta app:** Shopping, Meals (recetas), Notes, Money y Waste/Boost. Sus datos **no se borran**: siguen dentro de `daily-app-data.json` en Drive y en **Export backup**, para pasarlos a la app nueva.
+
+## Historial: recetas, compra automática y aviso de eventos (hasta la 1.9.0)
 
 ### Recetas con ingredientes
 1. En **Meals** pulsa **Manage recipes** y luego el **+** (o elige **New recipe** al añadir una comida).

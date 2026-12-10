@@ -78,5 +78,6 @@ export function createTasks(ctx) {
     body: [listEl],
     footer: [plusButton('Add task', openAdd)],
     render,
+    openAdd,
   };
 }

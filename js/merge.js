@@ -3,6 +3,8 @@
 export const SCHEMA_VERSION = 1;
 export const COLLECTIONS = ['shopping', 'recipes', 'ingredients', 'meals', 'money', 'events', 'tasks', 'checkins', 'waste', 'boost'];
 // Removed collections (e.g. "sleep", dropped in v1.8.0) are simply not listed: normalize() ignores them.
+// shopping, recipes, ingredients, meals, money, waste, boost and the note have no screen since v2.0.0,
+// but stay listed so their data keeps syncing untouched (to be moved to a separate app).
 export const TOMBSTONE_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 
 export function emptyData() {

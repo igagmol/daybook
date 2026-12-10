@@ -122,5 +122,6 @@ export function createEvents(ctx) {
     body: [monthEl, listEl],
     footer: [plusButton('Add event', () => openForm(null))],
     render,
+    openAdd: () => openForm(null),
   };
 }
