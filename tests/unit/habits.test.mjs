@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { habitDays, currentStreak, habitLevel, migrateHabitsToExercise, HABITS, isSunday } from '../../js/logic.js';
+import { habitDays, currentStreak, habitLevel, habitPaint, migrateHabitsToExercise, HABITS, isSunday } from '../../js/logic.js';
 import { normalize, mergeData } from '../../js/merge.js';
 
 const counts = (obj) => new Map(Object.entries(obj));
@@ -52,10 +52,20 @@ test('streak: today Sunday and nothing done yet', () => {
   assert.equal(currentStreak(counts({ '2026-12-12': 1, '2026-12-11': 1 }), '2026-12-13'), 2);
 });
 
-test('streak: water needs a full bottle (goal 5)', () => {
-  const water = counts({ '2026-12-07': 5, '2026-12-08': 3, '2026-12-09': 5 });
-  assert.equal(currentStreak(water, '2026-12-09', HABITS.water.goal), 1);
-  assert.equal(currentStreak(water, '2026-12-09', 1), 3);
+test('streak: water counts from one glass', () => {
+  const water = counts({ '2026-12-07': 5, '2026-12-08': 1, '2026-12-09': 2 });
+  assert.equal(HABITS.water.goal, 1);
+  assert.equal(currentStreak(water, '2026-12-09', HABITS.water.goal), 3);
+});
+
+test('colours: every press is stronger; Finished keeps growing up to 10', () => {
+  assert.equal(habitPaint('meditation', 0), null);
+  const t = (kind, n) => habitPaint(kind, n).t;
+  assert.ok(t('meditation', 1) < t('meditation', 2) && t('meditation', 2) < t('meditation', 3));
+  assert.ok(t('water', 4) < t('water', 5));
+  for (let n = 1; n < 10; n++) assert.ok(t('finished', n) < t('finished', n + 1), `finished ${n}`);
+  assert.equal(t('finished', 10), t('finished', 25));
+  assert.match(habitPaint('meditation', 3).solid, /^hsl\(28 /);
 });
 
 test('levels: grey, then three greens', () => {

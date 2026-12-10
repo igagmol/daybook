@@ -5,10 +5,11 @@
 import * as store from './store.js';
 import { el, icon, showToast, hideToast } from './ui.js';
 import { formatShort, formatLong, parseDate } from './dates.js';
-import { sortTasks, sortEvents, isOverdue, eventAlert, HABITS, habitLevel } from './logic.js';
+import { sortTasks, sortEvents, isOverdue, eventAlert, HABITS, habitLevel, habitPaint } from './logic.js';
 import { habitCount, addOne, takeOne, countText } from './sections/habit.js';
 
 const PREVIEW_ROWS = 3;
+const TASK_ROWS = 4;
 const HABIT_TILES = [
   ['water', null],
   ['meditation', 'lotus'],
@@ -146,7 +147,7 @@ export function createHome(opts) {
   function renderTasks() {
     const t = today();
     const all = sortTasks(store.list('tasks'));
-    const rows = all.slice(0, PREVIEW_ROWS).map((task) => {
+    const rows = all.slice(0, TASK_ROWS).map((task) => {
       const li = el('li', { class: `card-row task-preview${completing.has(task.id) ? ' done' : ''}` });
       li.append(
         el('button', {
@@ -158,7 +159,7 @@ export function createHome(opts) {
       );
       return li;
     });
-    if (all.length > PREVIEW_ROWS) rows.push(more(all.length - PREVIEW_ROWS, 'tasks'));
+    if (all.length > TASK_ROWS) rows.push(more(all.length - TASK_ROWS, 'tasks'));
     if (!all.length) rows.push(el('li', { class: 'card-empty' }, [el('span', { text: 'All clear' })]));
     tasks.list.replaceChildren(...rows);
     tasks.node.setAttribute('aria-label', `Tasks, ${all.length} to do`);
@@ -184,6 +185,10 @@ export function createHome(opts) {
     node._paint = () => {
       const n = habitCount(id, today());
       node.dataset.level = String(habitLevel(h.kind, n));
+      const paint = habitPaint(h.kind, n);
+      node.style.background = paint ? paint.bg : '';
+      node.style.color = paint ? paint.fg : '';
+      node.style.boxShadow = paint ? paint.glow : '';
       node.classList.toggle('is-full', n >= h.max);
       count.textContent = countText(id, n);
       if (pips) [...pips.children].forEach((p, j) => p.classList.toggle('on', j < n));

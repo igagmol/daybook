@@ -119,14 +119,14 @@ Si prefieres dejarla en Prueba: en esa misma página, en **Usuarios de prueba**,
 Arriba la fecha de hoy y el botón de cuenta. Debajo, 6 secciones:
 
 - **Events** (ancho completo): muestra los eventos de **hoy**. La **×** de cada uno lo borra ahí mismo. Si hoy no hay nada, enseña el siguiente evento (y un punto amarillo si es mañana o pasado). El **+** añade un evento; tocando el título entras a la sección completa (calendario, lista, otros días).
-- **Tasks** (ancho completo): las **3 tareas más importantes** (por prioridad y luego fecha). El círculo las tacha y desaparecen. El **+** añade una; tocando el título ves todas.
+- **Tasks** (ancho completo): las **4 tareas más importantes** (por prioridad y luego fecha). El círculo las tacha y desaparecen. El **+** añade una; tocando el título ves todas.
 - **Cuatro hábitos** (2 × 2): **Water**, **Meditation**, **Exercise** y **Finished**.
   - **Toca el cuadro** para sumar uno. **Mantén pulsado** para quitar uno (por si tocaste sin querer). La **flecha** de la esquina abre la sección.
-  - **Exercise** (antes "Habits") y **Meditation**: hasta 3 al día; el cuadro pasa de gris a tres tonos de verde.
-  - **Water**: 5 vasos llenan la botella.
-  - **Finished**: cuenta los trabajos que terminas, sin límite. Sirve para ver si vas acabando más cosas.
+  - **Exercise** (antes "Habits") y **Meditation**: hasta 3 al día. El cuadro pasa de gris a verde (Exercise) o a naranja (Meditation), más intenso con cada toque.
+  - **Water**: 5 vasos llenan la botella; el cuadro se vuelve más azul con cada vaso. El calendario muestra cuántos vasos bebiste cada día.
+  - **Finished**: cuenta los trabajos que terminas, sin límite. El cuadro es violeta y brilla un poco más con cada toque, hasta 10.
   - Dentro de cada una: la **racha**, los **últimos 7 días**, el **calendario** del mes con el número de cada día, el botón grande para sumar y **Undo**.
-  - **Racha**: días seguidos cumpliendo (Water cuenta solo con la botella llena). **Los domingos no rompen la racha**: si un domingo no haces nada se salta; si lo haces, cuenta.
+  - **Racha**: días seguidos con al menos uno (también en Water: basta un vaso). **Los domingos no rompen la racha**: si un domingo no haces nada se salta; si lo haces, cuenta.
 - Los datos de "Habits" pasan solos a "Exercise" la primera vez que abres la versión 2.0.0 (en todos tus dispositivos).
 - **Quitado de esta app:** Shopping, Meals (recetas), Notes, Money y Waste/Boost. Sus datos **no se borran**: siguen dentro de `daily-app-data.json` en Drive y en **Export backup**, para pasarlos a la app nueva.
 

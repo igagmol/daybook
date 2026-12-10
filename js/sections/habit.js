@@ -6,7 +6,7 @@
 import * as store from '../store.js';
 import { el, icon } from '../ui.js';
 import { monthGrid, monthTitle, WEEKDAY_HEADERS, parseDate, dayNumber, formatLong, addDays, weekdayShort } from '../dates.js';
-import { checkinId, currentStreak, habitDays, habitLevel, HABITS } from '../logic.js';
+import { checkinId, currentStreak, habitDays, habitLevel, habitPaint, HABITS } from '../logic.js';
 
 /** Today's count for a habit (0..max). */
 export function habitCount(id, today) {
@@ -42,7 +42,7 @@ export function countText(id, n) {
 }
 
 const BUTTON_TEXT = { water: 'Glass', meditation: 'Done', exercise: 'Done', finished: 'Finished one' };
-const STREAK_WORD = { water: 'full-bottle', meditation: 'day', exercise: 'day', finished: 'day' };
+const STREAK_WORD = { water: 'day', meditation: 'day', exercise: 'day', finished: 'day' };
 
 /**
  * @param ctx { today: () => "YYYY-MM-DD" }
@@ -64,12 +64,16 @@ export function createHabit(ctx, id, iconName) {
 
   const said = (n) => (h.max === Infinity ? `${n} finished` : `${n} of ${h.max}`);
 
+  /** Calendar mark: a tick with the count (Exercise, Meditation) or the number itself (Water, Finished). */
   function mark(n) {
-    const lvl = habitLevel(h.kind, n);
-    const reached = n >= h.goal;
-    return el('span', { class: `mark mark-${lvl}${reached ? ' mark-goal' : ''}`, 'aria-hidden': 'true' }, [
-      reached && h.max !== Infinity ? icon('check', 16) : el('span', { class: 'mark-big', text: String(n) }),
-      reached && h.max !== Infinity ? el('span', { class: 'mark-num', text: String(n) }) : null,
+    const p = habitPaint(h.kind, n);
+    const tick = h.max <= 3;
+    return el('span', {
+      class: `mark mark-${habitLevel(h.kind, n)}`, 'aria-hidden': 'true',
+      style: p ? `background:${p.solid};color:${p.fg};box-shadow:${p.t >= 1 ? p.glow : 'none'}` : null,
+    }, [
+      tick ? icon('check', 16) : el('span', { class: 'mark-big', text: String(n) }),
+      tick ? el('span', { class: 'mark-num', text: String(n) }) : null,
     ]);
   }
 
@@ -92,8 +96,10 @@ export function createHabit(ctx, id, iconName) {
       const date = addDays(today, i - 6);
       const n = days.get(date) || 0;
       const lvl = habitLevel(h.kind, n);
+      const p = habitPaint(h.kind, n);
       return el('div', {
         class: `week-day level-${lvl}${date === today ? ' today' : ''}`,
+        style: p ? `background:${p.bg};color:${p.fg}` : null,
         'aria-label': `${formatLong(date, today)}, ${said(n)}`,
       }, [
         el('span', { class: 'week-wd', text: weekdayShort(date) }),
@@ -138,6 +144,10 @@ export function createHabit(ctx, id, iconName) {
 
     const full = n >= h.max;
     doneBtn.className = `done-btn done-${habitLevel(h.kind, n)} done-${id}`;
+    const p = habitPaint(h.kind, n);
+    doneBtn.style.background = p ? p.bg : '';
+    doneBtn.style.color = p ? p.fg : '';
+    doneBtn.style.boxShadow = p ? p.glow : '';
     doneBtn.disabled = full;
     doneBtn.setAttribute('aria-label', `${BUTTON_TEXT[id]}, ${said(n)} today`);
     doneBtn.replaceChildren(...[
