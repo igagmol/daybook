@@ -212,7 +212,12 @@ await step('French and God: tap to count, brighter each time, calendar count, ed
 
 await step('water: tap fills one glass, 5 = full, long press takes one back, arrow opens the section', async () => {
   assert.equal(await count(page, 'water'), '0/5');
-  await tapTile(page, 'water', 6);
+  const bg = () => page.locator('.tile-water').evaluate((e) => getComputedStyle(e).backgroundImage + getComputedStyle(e).backgroundColor);
+  const grey = await page.locator('.tile-exercise').evaluate((e) => getComputedStyle(e).backgroundImage + getComputedStyle(e).backgroundColor);
+  assert.equal(await bg(), grey, 'grey before the first glass');
+  await tapTile(page, 'water');
+  assert.notEqual(await bg(), grey, 'blue from the first glass');
+  await tapTile(page, 'water', 5);
   assert.equal(await count(page, 'water'), '5/5');
   assert.equal(await tileLevel(page, 'water'), '3');
   await longPress(page, page.locator('.tile-water .habit-main'));
